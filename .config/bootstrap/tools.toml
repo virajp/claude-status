@@ -10,3 +10,8 @@ format = 3
 [tools.gitleaks]
 [tools.grype]
 [tools.osv-scanner]
+[tools.rust]
+[tools.github]
+[tools.claude]
+skills = false
+[tools.cloudflare]
