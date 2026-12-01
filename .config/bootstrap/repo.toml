@@ -1,0 +1,9 @@
+# The values of bootstrap for this repository. See docs/sync/index.md of bootstrap.
+
+format = 3
+
+# The bootstrap commit of the last sync. The sync writes it.
+bootstrap_commit = "a2f18f9b301f7d4e4c8be8f8e33ff6494d272bf9"
+core_branches = [ "main", "develop" ]
+environments = [ "dev" ]
+repo_name = "adopt-bootstrap"
