@@ -60,8 +60,7 @@ fn root() -> PathBuf {
 /// Every workflow, as `(file name, contents)`.
 fn workflows() -> Vec<(String, String)> {
     let dir = root().join(".github/workflows");
-    let entries = std::fs::read_dir(&dir)
-        .unwrap_or_else(|e| panic!("{} is missing or unreadable: {e}", dir.display()));
+    let entries = std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{} is missing or unreadable: {e}", dir.display()));
 
     let mut out = Vec::new();
     for entry in entries {
@@ -70,8 +69,7 @@ fn workflows() -> Vec<(String, String)> {
             continue;
         }
         let name = path.file_name().expect("a file name").to_string_lossy().into_owned();
-        let body = std::fs::read_to_string(&path)
-            .unwrap_or_else(|e| panic!("{} is unreadable: {e}", path.display()));
+        let body = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{} is unreadable: {e}", path.display()));
         out.push((name, body));
     }
     out.sort();
@@ -103,7 +101,11 @@ fn action_majors(source: &str) -> Vec<(String, Option<u32>)> {
         let Some((action, version)) = reference.rsplit_once('@') else {
             continue;
         };
-        let major = version.trim_start_matches('v').split('.').next().and_then(|d| d.parse::<u32>().ok());
+        let major = version
+            .trim_start_matches('v')
+            .split('.')
+            .next()
+            .and_then(|d| d.parse::<u32>().ok());
         out.push((action.to_string(), major));
     }
     out
@@ -139,9 +141,15 @@ fn no_workflow_runs_an_action_on_node_20() {
     // every way it can quietly check nothing is worth an assertion of its own:
     // a renamed workflow directory, or an action dropped from the table's
     // reach, would otherwise leave it green and empty.
-    assert!(total > 0, "no `uses:` reference found in any workflow — this scan is vacuous");
-    let missing: Vec<&str> =
-        NODE24_FLOOR.iter().map(|e| e.0).filter(|a| !covered.contains(a)).collect();
+    assert!(
+        total > 0,
+        "no `uses:` reference found in any workflow — this scan is vacuous"
+    );
+    let missing: Vec<&str> = NODE24_FLOOR
+        .iter()
+        .map(|e| e.0)
+        .filter(|a| !covered.contains(a))
+        .collect();
     assert_eq!(
         missing,
         Vec::<&str>::new(),
@@ -152,9 +160,9 @@ fn no_workflow_runs_an_action_on_node_20() {
     assert_eq!(offenders, Vec::<String>::new(), "a workflow runs an action on Node 20");
 }
 
-/// The lint commands that need clippy on the runner. `code:all` includes
-/// `code:lint`.
-const LINT_COMMANDS: &[&str] = &["code:lint", "code:all"];
+/// The lint commands that need clippy on the runner. `mise run code` runs
+/// `code:lint`, whose `20-clippy` gate is the one that needs it.
+const LINT_COMMANDS: &[&str] = &["code:lint", "mise run code --all"];
 
 /// The idempotent step that makes the lint gate deterministic.
 const CLIPPY_GUARD: &str = "rustup component add clippy";
@@ -185,8 +193,7 @@ fn jobs(source: &str) -> Vec<(String, String)> {
         }
 
         // A job header is a key at exactly two spaces of indent.
-        let is_header =
-            code.starts_with("  ") && !code.starts_with("   ") && code.trim_end().ends_with(':');
+        let is_header = code.starts_with("  ") && !code.starts_with("   ") && code.trim_end().ends_with(':');
         if is_header {
             out.extend(current.take());
             current = Some((code.trim().trim_end_matches(':').to_string(), String::new()));
@@ -231,15 +238,22 @@ fn every_job_that_lints_installs_clippy_first() {
 
             match body.find(CLIPPY_GUARD) {
                 Some(guard_at) if guard_at < lint_at => {}
-                Some(_) => offenders
-                    .push(format!("{file}: job `{name}` installs clippy only after it has already linted")),
-                None => offenders.push(format!("{file}: job `{name}` lints with no `{CLIPPY_GUARD}` ahead of it")),
+                Some(_) => offenders.push(format!(
+                    "{file}: job `{name}` installs clippy only after it has already linted"
+                )),
+                None => offenders.push(format!(
+                    "{file}: job `{name}` lints with no `{CLIPPY_GUARD}` ahead of it"
+                )),
             }
         }
     }
 
     assert!(checked > 0, "no job runs a lint command — this scan is vacuous");
-    assert_eq!(offenders, Vec::<String>::new(), "a lint gate here can fail at random, and on a tag that costs the release");
+    assert_eq!(
+        offenders,
+        Vec::<String>::new(),
+        "a lint gate here can fail at random, and on a tag that costs the release"
+    );
 }
 
 /// **The control for the job splitter.** `every_job_that_lints_installs_clippy_first`
@@ -271,7 +285,10 @@ jobs:
         !found[1].1.contains(CLIPPY_GUARD),
         "the commented-out guard in `beta` was read as real, so a comment could vouch for a job"
     );
-    assert!(!found[0].1.contains("echo hi"), "job `alpha` swallowed job `beta`'s body");
+    assert!(
+        !found[0].1.contains("echo hi"),
+        "job `alpha` swallowed job `beta`'s body"
+    );
 }
 
 /// **The control.** The assertion above passes just as well when the parser
@@ -337,13 +354,19 @@ fn every_tag_triggered_workflow_refuses_a_tag_that_is_not_on_main() {
             // Comments are stripped for `jobs`' reason: both files explain this
             // gate at length directly above it, and prose must not be what
             // makes this test green.
-            let code: String =
-                body.lines().map(|l| l.split('#').next().unwrap_or("")).collect::<Vec<_>>().join("\n");
+            let code: String = body
+                .lines()
+                .map(|l| l.split('#').next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join("\n");
             code.contains("tags:")
         })
         .map(|(name, body)| {
-            let code: String =
-                body.lines().map(|l| l.split('#').next().unwrap_or("")).collect::<Vec<_>>().join("\n");
+            let code: String = body
+                .lines()
+                .map(|l| l.split('#').next().unwrap_or(""))
+                .collect::<Vec<_>>()
+                .join("\n");
             assert!(
                 code.contains(MAIN_CONTAINMENT),
                 "{name} runs on a tag but never checks the tag is on main — a tag cut from develop would ship"
@@ -382,8 +405,11 @@ fn ci_runs_on_both_the_work_branch_and_the_release_branch() {
         .find(|(name, _)| name == "ci.yml")
         .expect("ci.yml is missing");
 
-    let code: String =
-        body.lines().map(|l| l.split('#').next().unwrap_or("")).collect::<Vec<_>>().join("\n");
+    let code: String = body
+        .lines()
+        .map(|l| l.split('#').next().unwrap_or(""))
+        .collect::<Vec<_>>()
+        .join("\n");
     let on = code.split("jobs:").next().expect("ci.yml has a jobs: key");
 
     for branch in ["main", "develop"] {

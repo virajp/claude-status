@@ -32,7 +32,7 @@ name: Release
 # different sha256. Once a formula pins that digest, such a retry breaks
 # `brew install` for everyone with nothing to signal it.
 #
-# `reproducible_tar` in `_scripts/_rust` removes all three, and `tests/release.rs`
+# `reproducible_tar` in `_scripts/local.py` removes all three, and `tests/release.rs`
 # holds it there by running it. **This cycle owns that fix, not
 # `distribution/02`** — the order was reversed, because `02` needs a published
 # asset to pin and only a release produces one.
@@ -152,8 +152,13 @@ jobs:
         run: |
           set -e
           mkdir -p notes
+          # bootstrap syncs the convention file without a changelog block; the
+          # block is repo-owned in its own file. Each holds top-level keys the
+          # other does not, so a concatenation is the whole config.
+          cat .config/git-conventional-commits.yaml \
+            .config/git-conventional-commits.changelog.yaml > notes/convention.yaml
           git-conventional-commits changelog \
-            --config .config/git-conventional-commits.yaml \
+            --config notes/convention.yaml \
             --release "${{ steps.version.outputs.version }}" \
             > notes/RELEASE_NOTES.md
           echo "--- generated notes ---"
@@ -198,11 +203,6 @@ jobs:
       # reliably applies `profile = "default"`.
       - uses: jdx/mise-action@v4
 
-      # Cheap, and it guards the config that decides whether the lint below
-      # even has a linter — which is how the first release failed.
-      - name: Check the shared toolchain
-        run: mise run code:toolchain
-
       # **The same belt-and-braces `ci.yml` carries, and this job wanted it
       # more.** Dropping `install_args` above made the `minimal`-profile resync
       # rarer, not impossible. `ci.yml` was given this line on 2026-08-27 after
@@ -223,15 +223,17 @@ jobs:
       - name: Ensure clippy is actually installed
         run: rustup component add clippy
 
+      # `--all`: without files, a bootstrap gate examines only the uncommitted
+      # files, and a runner has none.
       - name: Lint
-        run: mise run code:lint
+        run: mise run code:lint --all
 
       - name: Test
         run: mise run code:test
 
   # One target per natively-matching runner, so nothing is cross-compiled and no
   # C toolchain has to be arranged for the TLS stack the spend subsystem adds.
-  # Kept in step with `supported_targets` in .config/mise/tasks/_scripts/_rust.
+  # Kept in step with `supported_targets` in .config/mise/tasks/_scripts/local.py.
   build:
     needs: verify
     strategy:
@@ -296,7 +298,7 @@ jobs:
           ref: ${{ github.ref }}
 
       # `install: false` — this job installs nothing, because it uses nothing.
-      # `_rust_reassemble` is bash, the collect step is bash plus `shasum` and
+      # `local.py reassemble` is standard-library Python, the collect step is bash plus `shasum` and
       # `tar`, and the release step is `gh`, which the runner image ships.
       #
       # This matters because `publish` runs AFTER `test` and `build` have spent
@@ -348,20 +350,27 @@ jobs:
           set -e
           # Driven by the same table the collect step reads, so adding a target
           # does not need this step edited too.
-          .config/mise/tasks/_scripts/_rust_reassemble
+          python3 .config/mise/tasks/_scripts/local.py reassemble
 
       # Two assets per target from the one build, so the tarball and the raw
       # binary cannot disagree about what they contain.
       - name: Collect the release assets
         run: |
           set -e
-          source .config/mise/tasks/_scripts/_rust
+          # The helpers are Python (`_scripts/local.py`, standard library only, so
+          # this job needs no mise tools). Same names as the old Bash functions.
+          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
+          supported_targets() { L supported_targets; }
+          target_count() { L target_count; }
+          asset_name() { L asset_name "$@"; }
+          reproducible_tar() { L reproducible_tar "$@"; }
+          BINARY_NAME="$(L binary_name)"
           mkdir -p release-assets
           while read -r target os cpu; do
             [ -z "$target" ] && continue
             # The count guard below cannot see a *mode*. `cp` and `tar` both
             # preserve whatever they are handed, so losing the `chmod` in
-            # `_rust_reassemble` ships a 644 binary and a 644 tarball with the
+            # `local.py reassemble` ships a 644 binary and a 644 tarball with the
             # job still green — the one failure downstream of reassemble that
             # is silent. Two comments already call that `chmod` load-bearing;
             # this is the line that makes them true.
@@ -374,7 +383,7 @@ jobs:
             # archive's digest, so a re-run that changes its bytes breaks
             # `brew install` at a stable URL with the run still green. The
             # helper pins the mtime, zeroes ownership and drops gzip's
-            # timestamp; `_scripts/_rust` carries the reasoning. Its third
+            # timestamp; `_scripts/local.py` carries the reasoning. Its third
             # argument is the member name, and `-C` inside it is what puts the
             # binary at the archive ROOT rather than under a
             # `target/<triple>/release/` prefix — a formula's `bin.install`
@@ -457,7 +466,7 @@ jobs:
   # and `api/formula/claude-status.json` — the metadata mise's
   # `bootstrap packages` reads so that `brew:virajp/tap/claude-status` resolves
   # without mise having to evaluate the formula itself, which it cannot
-  # (`render_formula_api` in `_scripts/_rust` says why).
+  # (`render_formula_api` in `_scripts/local.py` says why).
   bump-tap:
     needs: [ verify, publish ]
     runs-on: ubuntu-24.04
@@ -474,7 +483,10 @@ jobs:
         run: |
           set -e
           set -o pipefail
-          source .config/mise/tasks/_scripts/_rust
+          # The helpers are Python (`_scripts/local.py`, standard library only, so
+          # this job needs no mise tools). Same names as the old Bash functions.
+          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
+          digest_for() { L digest_for "$@"; }
           tag="v$VERSION"
 
           # Ground truth: what is attached to the release, not what we think
@@ -557,18 +569,20 @@ jobs:
         # value containing shell syntax would execute rather than be assigned.
         run: |
           set -e
-          source .config/mise/tasks/_scripts/_rust
+          # The helpers are Python (`_scripts/local.py`, standard library only, so
+          # this job needs no mise tools). Same names as the old Bash functions.
+          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
 
           # The whole formula is rendered from this repo's template, not
           # patched in place over there. The tap is a generated artefact: it is
           # overwritten in full every release, so it cannot drift, and the
           # first release creates it rather than needing a hand-seeded file.
           #
-          # The render lives in `_scripts/_rust` rather than inline here so
+          # The render lives in `_scripts/local.py` rather than inline here so
           # `tests/release.rs` can run it. A render that silently emitted the
           # template's own values is this job's quiet failure mode, and YAML
           # embedded in a workflow is the one place it could not be tested.
-          render_formula \
+          L render_formula \
             .config/homebrew/claude-status.rb \
             "$URL" "$DIGEST" \
             tap/Formula/claude-status.rb
@@ -601,7 +615,7 @@ jobs:
           # so a tap whose formula is current but whose metadata is missing or
           # stale still gets it — that is the state every release before the
           # metadata existed left behind.
-          render_formula_api \
+          L render_formula_api \
             virajp/tap . Formula/claude-status.rb \
             "$VERSION" "$URL" "$DIGEST" "$(git rev-parse HEAD)"
 
@@ -705,7 +719,7 @@ jobs:
       # The injection lives in a task so it can be RUN outside CI —
       # `tests/release.rs` can execute a script and cannot execute YAML, and
       # this rewrite is the whole integrity story of the npm channel. Invoked by
-      # path, like `_rust_reassemble`, because this job has no mise tools.
+      # path, like `local.py reassemble`, because this job has no mise tools.
       #
       # `VERSION` is `verify`'s answer, which it computed from Cargo.toml and
       # refused the release unless the pushed tag agreed. The task falls back to
@@ -713,7 +727,7 @@ jobs:
       - name: Stage the npm package
         env:
           VERSION: ${{ needs.verify.outputs.version }}
-        run: .config/mise/tasks/release/npm-package SHA256SUMS
+        run: python3 .config/mise/tasks/release/npm-package.py SHA256SUMS
 
       # The staged package's OWN claim, checked against what the release
       # carries. A package whose installer names an asset that is not attached

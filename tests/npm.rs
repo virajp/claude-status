@@ -21,10 +21,10 @@
 //! That also buys the cases a network could not: a digest that does not match,
 //! an asset that 404s, and a host that is not Apple Silicon.
 //!
-//! # Two things are read from `_scripts/_rust` rather than written down here
+//! # Two things are read from `_scripts/local.py` rather than written down here
 //!
-//! The version and the asset name. Both already exist in the shell the release
-//! workflow runs, and a copy of either in this file would be a third place to
+//! The version and the asset name. Both already exist in the helpers the
+//! release workflow runs, and a copy of either in this file would be a third place to
 //! get them wrong. `the_asset_name_matches_the_one_the_release_uploads` is the
 //! sharp one: it is the only thing between a renamed target and a channel that
 //! 404s for every user, and nothing else in the repository compares those two
@@ -69,27 +69,36 @@ fn exit_code(out: &Output) -> i32 {
     out.status.code().unwrap_or(-1)
 }
 
-/// Run a bash snippet with `_scripts/_rust` sourced, from a scratch directory.
+/// Run a bash snippet with the helpers of `_scripts/local.py` defined as shell
+/// functions of the same names, from a scratch directory.
 ///
 /// Lifted from `tests/release.rs`, which introduced it for the same reason: the
 /// helper is the release workflow's own, and asking it a question is the only
 /// way to compare against what a release will really do rather than against a
 /// transcription of it.
 fn bash(script: &str, cwd: &Path) -> Output {
+    let lib = root().join(".config/mise/tasks/_scripts/local.py");
+    let functions: String = ["crate_version", "supported_targets", "asset_name", "digest_for"]
+        .iter()
+        .map(|f| format!("{f}() {{ python3 '{}' {f} \"$@\"; }}\n", lib.display()))
+        .collect();
     Command::new("bash")
         .arg("-c")
-        .arg(format!("set -e\nsource {}/.config/mise/tasks/_scripts/_rust\n{script}", root().display()))
+        .arg(format!("set -e\n{functions}{script}"))
         .current_dir(cwd)
         .output()
         .expect("bash runs")
 }
 
-/// One line of a bash helper's stdout, with the run asserted to have succeeded.
-fn ask_rust(script: &str) -> String {
+/// One line of a helper's stdout, with the run asserted to have succeeded.
+fn ask_local(script: &str) -> String {
     let out = bash(script, &root());
     assert!(out.status.success(), "`{script}` failed: {}", stderr(&out));
     let answer = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    assert!(!answer.is_empty(), "`{script}` printed nothing — this comparison would be vacuous");
+    assert!(
+        !answer.is_empty(),
+        "`{script}` printed nothing — this comparison would be vacuous"
+    );
     answer
 }
 
@@ -180,7 +189,9 @@ fn job(workflow: &str, name: &str) -> String {
 /// node with a PATH it controls, and a bare `node` would not be on it.
 fn node_on_path() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|dir| dir.join("node")).find(|candidate| candidate.is_file())
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("node"))
+        .find(|candidate| candidate.is_file())
 }
 
 /// `node`, or a skip that is loud under CI.
@@ -211,8 +222,17 @@ macro_rules! node_or_skip {
 /// to add one: `shasum` is what `release.yml` builds `SHA256SUMS` with, so
 /// comparing against it compares against the release's own arithmetic.
 fn sha256_of(path: &Path) -> String {
-    let out = Command::new("shasum").args(["-a", "256"]).arg(path).output().expect("shasum runs");
-    assert!(out.status.success(), "shasum failed on {}: {}", path.display(), stderr(&out));
+    let out = Command::new("shasum")
+        .args(["-a", "256"])
+        .arg(path)
+        .output()
+        .expect("shasum runs");
+    assert!(
+        out.status.success(),
+        "shasum failed on {}: {}",
+        path.display(),
+        stderr(&out)
+    );
     String::from_utf8_lossy(&out.stdout)
         .split_whitespace()
         .next()
@@ -229,7 +249,7 @@ fn sha256_of(path: &Path) -> String {
 ///
 /// **The staged copy is not a mock.** It is `npm/install.mjs` byte for byte,
 /// beside `npm/package.json` byte for byte; only `asset.json` is rewritten —
-/// which is exactly what `.config/mise/tasks/release/npm-package` does at
+/// which is exactly what `.config/mise/tasks/release/npm-package.py` does at
 /// publish time, and for the same reason. The tracked `asset.json` pins a
 /// digest for bytes that live on github.com, and there is no offline way to
 /// obtain them.
@@ -250,7 +270,11 @@ impl Sandbox {
     /// that is on PATH.
     fn new(node: &Path) -> Self {
         let dir = TempDir::new().expect("a temp dir");
-        let mut sandbox = Sandbox { dir, node: node.to_path_buf(), tarball_digest: String::new() };
+        let mut sandbox = Sandbox {
+            dir,
+            node: node.to_path_buf(),
+            tarball_digest: String::new(),
+        };
 
         std::fs::create_dir_all(sandbox.bin()).expect("~/.local/bin");
         std::fs::create_dir_all(sandbox.pkg()).expect("the staged package");
@@ -288,7 +312,11 @@ impl Sandbox {
     }
 
     fn receipt_path(&self) -> PathBuf {
-        self.home().join(".local").join("state").join("claude-status").join("install-receipt.json")
+        self.home()
+            .join(".local")
+            .join("state")
+            .join("claude-status")
+            .join("install-receipt.json")
     }
 
     fn receipt(&self) -> serde_json::Value {
@@ -344,7 +372,10 @@ impl Sandbox {
 
     /// A `fetch` that 404s, which is what a renamed or deleted asset does.
     fn serve_a_404(&self) {
-        self.harness("return new Response(\"\", { status: 404, statusText: \"Not Found\" });", None);
+        self.harness(
+            "return new Response(\"\", { status: 404, statusText: \"Not Found\" });",
+            None,
+        );
     }
 
     /// A host the release carries no build for.
@@ -354,18 +385,31 @@ impl Sandbox {
     /// the only architecture this project releases for, and therefore the only
     /// one on which the gate can never fire by itself.
     fn pretend_host(&self, os: &str, cpu: &str) {
-        self.harness("throw new Error(\"the installer reached the network on an unsupported host\");", Some((os, cpu)));
+        self.harness(
+            "throw new Error(\"the installer reached the network on an unsupported host\");",
+            Some((os, cpu)),
+        );
     }
 
     /// Write the `--import` preload: every fetch is recorded before it is
     /// answered, so "did not attempt" is checkable rather than inferred.
     fn harness(&self, body: &str, host: Option<(&str, &str)>) {
         let mut source = String::from("import { appendFileSync, readFileSync } from \"node:fs\";\n");
-        source.push_str(&format!("const ASSET = {:?};\n", self.at("asset.tar.gz").display().to_string()));
-        source.push_str(&format!("const LOG = {:?};\n", self.at("fetched.txt").display().to_string()));
+        source.push_str(&format!(
+            "const ASSET = {:?};\n",
+            self.at("asset.tar.gz").display().to_string()
+        ));
+        source.push_str(&format!(
+            "const LOG = {:?};\n",
+            self.at("fetched.txt").display().to_string()
+        ));
         if let Some((os, cpu)) = host {
-            source.push_str(&format!("Object.defineProperty(process, \"platform\", {{ value: {os:?} }});\n"));
-            source.push_str(&format!("Object.defineProperty(process, \"arch\", {{ value: {cpu:?} }});\n"));
+            source.push_str(&format!(
+                "Object.defineProperty(process, \"platform\", {{ value: {os:?} }});\n"
+            ));
+            source.push_str(&format!(
+                "Object.defineProperty(process, \"arch\", {{ value: {cpu:?} }});\n"
+            ));
         }
         source.push_str("globalThis.fetch = async (url) => {\n  appendFileSync(LOG, `${url}\\n`);\n  ");
         source.push_str(body);
@@ -431,8 +475,12 @@ impl Sandbox {
             .output()
             .expect("node runs");
         assert!(out.status.success(), "the probe failed on `{expr}`:\n{}", stderr(&out));
-        serde_json::from_slice(&out.stdout)
-            .unwrap_or_else(|e| panic!("`{expr}` did not answer with JSON ({e}): {}", String::from_utf8_lossy(&out.stdout)))
+        serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+            panic!(
+                "`{expr}` did not answer with JSON ({e}): {}",
+                String::from_utf8_lossy(&out.stdout)
+            )
+        })
     }
 }
 
@@ -483,7 +531,7 @@ fn pure(node: &Path) -> Sandbox {
 /// today and would pass either way.
 #[test]
 fn the_installed_version_is_the_assets_and_not_the_packages() {
-    let from_shell = ask_rust("crate_version");
+    let from_shell = ask_local("crate_version");
     assert_eq!(
         from_shell, CRATE_VERSION,
         "`crate_version()` and the compiled crate disagree — every other comparison in this file is built on it"
@@ -530,7 +578,8 @@ fn the_installed_version_is_the_assets_and_not_the_packages() {
 /// phrase-with-spaces is one somebody pasted rather than chose.
 #[test]
 fn the_package_carries_the_keywords_it_is_searched_by() {
-    let manifest: serde_json::Value = serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
     let keywords: Vec<&str> = manifest["keywords"]
         .as_array()
         .unwrap_or_else(|| panic!("npm/package.json has no `keywords` array — the package is unfindable by search"))
@@ -539,7 +588,10 @@ fn the_package_carries_the_keywords_it_is_searched_by() {
         .collect();
 
     for needed in ["claude-code", "statusline", "powerline"] {
-        assert!(keywords.contains(&needed), "`{needed}` is how this package is found: {keywords:?}");
+        assert!(
+            keywords.contains(&needed),
+            "`{needed}` is how this package is found: {keywords:?}"
+        );
     }
 
     let unique: BTreeSet<&str> = keywords.iter().copied().collect();
@@ -547,13 +599,19 @@ fn the_package_carries_the_keywords_it_is_searched_by() {
     for keyword in &keywords {
         assert!(!keyword.is_empty(), "an empty keyword");
         assert!(
-            keyword.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
+            keyword
+                .chars()
+                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-'),
             "`{keyword}` is not lowercase-and-hyphens, which is what npm search actually matches",
         );
     }
     // A list long enough to be spam is a list nobody curated. npm itself caps
     // the useful count well below this.
-    assert!(keywords.len() <= 20, "{} keywords is a paste, not a choice", keywords.len());
+    assert!(
+        keywords.len() <= 20,
+        "{} keywords is a paste, not a choice",
+        keywords.len()
+    );
 }
 
 /// **The platform gate is derived, not transcribed.**
@@ -569,30 +627,48 @@ fn the_package_carries_the_keywords_it_is_searched_by() {
 /// dropping it here ships a package that installs and then 404s.
 #[test]
 fn the_package_declares_the_only_platform_the_release_carries() {
-    let rows = ask_rust("supported_targets");
+    let rows = ask_local("supported_targets");
 
     let mut oses = BTreeSet::new();
     let mut cpus = BTreeSet::new();
     for row in rows.lines() {
         let fields: Vec<&str> = row.split_whitespace().collect();
-        assert_eq!(fields.len(), 3, "`supported_targets` row is not `<triple> <os> <cpu>`: {row}");
+        assert_eq!(
+            fields.len(),
+            3,
+            "`supported_targets` row is not `<triple> <os> <cpu>`: {row}"
+        );
         oses.insert(fields[1].to_string());
         cpus.insert(fields[2].to_string());
     }
-    assert!(!oses.is_empty(), "`supported_targets` returned no rows — this comparison would be vacuous");
+    assert!(
+        !oses.is_empty(),
+        "`supported_targets` returned no rows — this comparison would be vacuous"
+    );
 
-    let manifest: serde_json::Value = serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
     let declared = |key: &str| -> BTreeSet<String> {
         manifest[key]
             .as_array()
-            .unwrap_or_else(|| panic!("npm/package.json has no `{key}` array — npm would install this package anywhere"))
+            .unwrap_or_else(|| {
+                panic!("npm/package.json has no `{key}` array — npm would install this package anywhere")
+            })
             .iter()
             .map(|v| v.as_str().expect("a string").to_string())
             .collect()
     };
 
-    assert_eq!(declared("os"), oses, "the manifest's `os` and `supported_targets()` name different platforms");
-    assert_eq!(declared("cpu"), cpus, "the manifest's `cpu` and `supported_targets()` name different architectures");
+    assert_eq!(
+        declared("os"),
+        oses,
+        "the manifest's `os` and `supported_targets()` name different platforms"
+    );
+    assert_eq!(
+        declared("cpu"),
+        cpus,
+        "the manifest's `cpu` and `supported_targets()` name different architectures"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -644,7 +720,11 @@ fn the_scan_looks_past_the_runners_shim_to_a_real_install() {
     // Nothing but shims is genuinely nothing installed — the case the runner
     // hits on a clean machine, where installing is the right answer.
     let only_shims = staged.probe(r#"installCandidates("/x/node_modules/.bin/claude-status")"#);
-    assert_eq!(only_shims, serde_json::json!([]), "a shim-only PATH is an empty PATH for this purpose");
+    assert_eq!(
+        only_shims,
+        serde_json::json!([]),
+        "a shim-only PATH is an empty PATH for this purpose"
+    );
 
     // And the control: no output at all is not an error.
     assert_eq!(staged.probe("installCandidates(null)"), serde_json::json!([]));
@@ -682,7 +762,11 @@ fn a_package_runners_own_shim_is_not_mistaken_for_an_installed_binary() {
         "/Users/v/project/node_modules/.bin/claude-status",
     ] {
         let shim = staged.probe(&format!("isRunnerShim({})", serde_json::to_string(path).unwrap()));
-        assert_eq!(shim, serde_json::Value::Bool(true), "a runner shim was taken for an install: {path}");
+        assert_eq!(
+            shim,
+            serde_json::Value::Bool(true),
+            "a runner shim was taken for an install: {path}"
+        );
     }
 
     for path in [
@@ -695,7 +779,11 @@ fn a_package_runners_own_shim_is_not_mistaken_for_an_installed_binary() {
         "/Users/v/my_node_modules_backup/bin/claude-status",
     ] {
         let shim = staged.probe(&format!("isRunnerShim({})", serde_json::to_string(path).unwrap()));
-        assert_eq!(shim, serde_json::Value::Bool(false), "a real install was skipped as a shim: {path}");
+        assert_eq!(
+            shim,
+            serde_json::Value::Bool(false),
+            "a real install was skipped as a shim: {path}"
+        );
     }
 }
 
@@ -704,12 +792,18 @@ fn every_flag_the_help_lists_is_a_flag_the_parser_accepts() {
     let node = node_or_skip!("the installer's help against its parser");
     let staged = pure(&node);
 
-    let help = staged.probe("helpText()").as_str().expect("helpText returns a string").to_string();
+    let help = staged
+        .probe("helpText()")
+        .as_str()
+        .expect("helpText returns a string")
+        .to_string();
 
     let mut flags: BTreeSet<String> = BTreeSet::new();
     for (at, _) in help.match_indices("--") {
         let rest = &help[at..];
-        let end = rest.find(|c: char| !(c.is_ascii_lowercase() || c == '-')).unwrap_or(rest.len());
+        let end = rest
+            .find(|c: char| !(c.is_ascii_lowercase() || c == '-'))
+            .unwrap_or(rest.len());
         let flag = &rest[..end];
         if flag.len() > 2 && !flag.ends_with('-') {
             flags.insert(flag.to_string());
@@ -763,7 +857,12 @@ fn an_unsupported_host_is_named_rather_than_attempted() {
     sandbox.pretend_host("linux", "x64");
 
     let out = sandbox.run(&["--install"]);
-    assert_eq!(exit_code(&out), 1, "an unservable host is not a success: {}", stderr(&out));
+    assert_eq!(
+        exit_code(&out),
+        1,
+        "an unservable host is not a success: {}",
+        stderr(&out)
+    );
     assert!(
         stderr(&out).contains("linux-x64"),
         "it does not name the host it will not serve: {}",
@@ -774,15 +873,28 @@ fn an_unsupported_host_is_named_rather_than_attempted() {
         "it does not name the host it does serve, so the user learns nothing about why: {}",
         stderr(&out)
     );
-    assert!(sandbox.fetched().is_empty(), "it downloaded before checking the host: {:?}", sandbox.fetched());
-    assert!(sandbox.bin_entries().is_empty(), "it left something behind: {:?}", sandbox.bin_entries());
+    assert!(
+        sandbox.fetched().is_empty(),
+        "it downloaded before checking the host: {:?}",
+        sandbox.fetched()
+    );
+    assert!(
+        sandbox.bin_entries().is_empty(),
+        "it left something behind: {:?}",
+        sandbox.bin_entries()
+    );
 
     // CONTROL: the same sandbox on the host it does serve installs. Without
     // this, a `--install` broken for any other reason would pass the three
     // assertions above.
     sandbox.serve_the_asset();
     let served = sandbox.run(&["--install", "--no-configure"]);
-    assert_eq!(exit_code(&served), 0, "the sandbox cannot install at all, so the gate above proved nothing: {}", stderr(&served));
+    assert_eq!(
+        exit_code(&served),
+        0,
+        "the sandbox cannot install at all, so the gate above proved nothing: {}",
+        stderr(&served)
+    );
 }
 
 /// **`--configure` and `--no-configure` together is an error, not a ranking.**
@@ -816,16 +928,35 @@ fn configure_and_no_configure_together_is_refused_rather_than_ranked() {
         (r#"["--install"]"#, "ask"),
     ] {
         let parsed = sandbox.probe(&format!("parseArgs({args})"));
-        assert!(parsed["error"].is_null(), "{args} was refused, so the refusal above is not about the contradiction: {parsed}");
-        assert_eq!(parsed["configure"].as_str(), Some(expected), "{args} decided the wrong consent state");
+        assert!(
+            parsed["error"].is_null(),
+            "{args} was refused, so the refusal above is not about the contradiction: {parsed}"
+        );
+        assert_eq!(
+            parsed["configure"].as_str(),
+            Some(expected),
+            "{args} decided the wrong consent state"
+        );
     }
 
     // Refused by the program, not only by the parser — and nothing downloaded
     // on the way to refusing.
     let out = sandbox.run(&["--install", "--configure", "--no-configure"]);
-    assert_eq!(exit_code(&out), 1, "the contradiction was ranked rather than refused: {}", stderr(&out));
-    assert!(sandbox.fetched().is_empty(), "it started downloading before reading its arguments");
-    assert!(sandbox.bin_entries().is_empty(), "it installed on a contradiction: {:?}", sandbox.bin_entries());
+    assert_eq!(
+        exit_code(&out),
+        1,
+        "the contradiction was ranked rather than refused: {}",
+        stderr(&out)
+    );
+    assert!(
+        sandbox.fetched().is_empty(),
+        "it started downloading before reading its arguments"
+    );
+    assert!(
+        sandbox.bin_entries().is_empty(),
+        "it installed on a contradiction: {:?}",
+        sandbox.bin_entries()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -851,8 +982,14 @@ fn a_cellar_path_is_classified_as_homebrew() {
         "/opt/homebrew/Cellar/claude-status/1.1.0/bin/claude-status",
         "/usr/local/Cellar/claude-status/1.1.0/bin/claude-status",
     ] {
-        let answer = sandbox.probe(&format!("classifyExisting({{ resolvedPath: {path:?}, miseWhich: null }})"));
-        assert_eq!(answer.as_str(), Some("homebrew"), "{path} is Homebrew's and was not read as it");
+        let answer = sandbox.probe(&format!(
+            "classifyExisting({{ resolvedPath: {path:?}, miseWhich: null }})"
+        ));
+        assert_eq!(
+            answer.as_str(),
+            Some("homebrew"),
+            "{path} is Homebrew's and was not read as it"
+        );
     }
 
     for path in [
@@ -860,7 +997,9 @@ fn a_cellar_path_is_classified_as_homebrew() {
         "/Users/someone/Cellars/bin/claude-status",
         "/Users/someone/.local/bin/claude-status",
     ] {
-        let answer = sandbox.probe(&format!("classifyExisting({{ resolvedPath: {path:?}, miseWhich: null }})"));
+        let answer = sandbox.probe(&format!(
+            "classifyExisting({{ resolvedPath: {path:?}, miseWhich: null }})"
+        ));
         assert_eq!(
             answer.as_str(),
             Some("unknown"),
@@ -886,11 +1025,19 @@ fn a_mise_shim_is_classified_as_mise() {
     let sandbox = pure(&node);
 
     let shim = "/Users/someone/.local/share/mise/installs/claude-status/1.1.0/bin/claude-status";
-    let answer = sandbox.probe(&format!("classifyExisting({{ resolvedPath: {shim:?}, miseWhich: {shim:?} }})"));
-    assert_eq!(answer.as_str(), Some("mise"), "mise's own shim was not recognised by agreement");
+    let answer = sandbox.probe(&format!(
+        "classifyExisting({{ resolvedPath: {shim:?}, miseWhich: {shim:?} }})"
+    ));
+    assert_eq!(
+        answer.as_str(),
+        Some("mise"),
+        "mise's own shim was not recognised by agreement"
+    );
 
     for mise_which in ["null", "\"\"", "\"/opt/elsewhere/claude-status\""] {
-        let answer = sandbox.probe(&format!("classifyExisting({{ resolvedPath: {shim:?}, miseWhich: {mise_which} }})"));
+        let answer = sandbox.probe(&format!(
+            "classifyExisting({{ resolvedPath: {shim:?}, miseWhich: {mise_which} }})"
+        ));
         assert_eq!(
             answer.as_str(),
             Some("unknown"),
@@ -902,8 +1049,14 @@ fn a_mise_shim_is_classified_as_mise() {
     // is brew's: mise can shim a brew install, and `brew upgrade` is the
     // command that actually moves those bytes.
     let cellar = "/opt/homebrew/Cellar/claude-status/1.1.0/bin/claude-status";
-    let answer = sandbox.probe(&format!("classifyExisting({{ resolvedPath: {cellar:?}, miseWhich: {cellar:?} }})"));
-    assert_eq!(answer.as_str(), Some("homebrew"), "a Cellar path both agree on stopped being Homebrew's");
+    let answer = sandbox.probe(&format!(
+        "classifyExisting({{ resolvedPath: {cellar:?}, miseWhich: {cellar:?} }})"
+    ));
+    assert_eq!(
+        answer.as_str(),
+        Some("homebrew"),
+        "a Cellar path both agree on stopped being Homebrew's"
+    );
 }
 
 /// **A `claude-status` this installer cannot prove it placed is not overwritten.**
@@ -934,15 +1087,35 @@ fn an_unknown_binary_is_refused_rather_than_overwritten() {
         "the refusal does not name the file it refused: {}",
         stderr(&out)
     );
-    assert!(stderr(&out).contains("--force"), "the refusal does not say how to get past it: {}", stderr(&out));
-    assert_eq!(std::fs::read(&theirs).expect("still there"), before, "it overwrote a binary it could not prove was ours");
-    assert!(sandbox.fetched().is_empty(), "it downloaded before deciding it had nowhere to put the result");
+    assert!(
+        stderr(&out).contains("--force"),
+        "the refusal does not say how to get past it: {}",
+        stderr(&out)
+    );
+    assert_eq!(
+        std::fs::read(&theirs).expect("still there"),
+        before,
+        "it overwrote a binary it could not prove was ours"
+    );
+    assert!(
+        sandbox.fetched().is_empty(),
+        "it downloaded before deciding it had nowhere to put the result"
+    );
 
     // CONTROL: `--force` really is the override, so the refusal above is a
     // decision rather than an inability.
     let forced = sandbox.run(&["--install", "--no-configure", "--force"]);
-    assert_eq!(exit_code(&forced), 0, "--force did not get past the refusal: {}", stderr(&forced));
-    assert_ne!(std::fs::read(&theirs).expect("replaced"), before, "--force reported success and replaced nothing");
+    assert_eq!(
+        exit_code(&forced),
+        0,
+        "--force did not get past the refusal: {}",
+        stderr(&forced)
+    );
+    assert_ne!(
+        std::fs::read(&theirs).expect("replaced"),
+        before,
+        "--force reported success and replaced nothing"
+    );
 }
 
 /// **A matching receipt turns the refusal into an upgrade.**
@@ -1039,13 +1212,28 @@ fn the_install_directory_never_resolves_outside_home() {
 
     let cases: Vec<(&str, &str, &str, bool)> = vec![
         // (PATH entries, isUsable, expected dir, expected onPath)
-        (r#"["/usr/local/bin", "/opt/homebrew/bin", "/home/u/.local/bin"]"#, all, "/home/u/.local/bin", true),
+        (
+            r#"["/usr/local/bin", "/opt/homebrew/bin", "/home/u/.local/bin"]"#,
+            all,
+            "/home/u/.local/bin",
+            true,
+        ),
         // THE ONE. Every entry is usable, every entry is on PATH, and none of
         // them is under $HOME.
-        (r#"["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin"]"#, all, "/home/u/.local/bin", false),
+        (
+            r#"["/usr/local/bin", "/opt/homebrew/bin", "/usr/bin"]"#,
+            all,
+            "/home/u/.local/bin",
+            false,
+        ),
         (r#"["/home/u/bin", "/usr/local/bin"]"#, all, "/home/u/bin", true),
         // The prefix trap: another account's home is not this one's.
-        (r#"["/home/u2/bin", "/home/username/bin"]"#, all, "/home/u/.local/bin", false),
+        (
+            r#"["/home/u2/bin", "/home/username/bin"]"#,
+            all,
+            "/home/u/.local/bin",
+            false,
+        ),
         // The third rule — any PATH entry under $HOME, once the two preferred
         // ones are not there.
         (r#"["/usr/local/bin", "/home/u/tools"]"#, all, "/home/u/tools", true),
@@ -1061,8 +1249,16 @@ fn the_install_directory_never_resolves_outside_home() {
 
     for (entries, usable, dir, on_path) in cases {
         let chosen = choose(entries, usable);
-        assert_eq!(chosen["dir"].as_str(), Some(dir), "PATH {entries} chose the wrong directory: {chosen}");
-        assert_eq!(chosen["onPath"].as_bool(), Some(on_path), "PATH {entries} misreported whether the choice is on PATH: {chosen}");
+        assert_eq!(
+            chosen["dir"].as_str(),
+            Some(dir),
+            "PATH {entries} chose the wrong directory: {chosen}"
+        );
+        assert_eq!(
+            chosen["onPath"].as_bool(),
+            Some(on_path),
+            "PATH {entries} misreported whether the choice is on PATH: {chosen}"
+        );
 
         // The invariant itself, restated over every case rather than trusted to
         // the expectations above: whatever was chosen is under $HOME.
@@ -1090,8 +1286,17 @@ fn no_writable_path_entry_still_installs_and_exits_nonzero() {
     let sandbox = Sandbox::new(&node);
 
     let out = sandbox.run_as(&["--install", "--no-configure"], "/usr/bin:/bin", "/bin/zsh");
-    assert_eq!(exit_code(&out), 1, "it reported success while nothing could run what it placed: {}", stderr(&out));
-    assert!(sandbox.placed().is_file(), "it refused instead of installing: {}", stderr(&out));
+    assert_eq!(
+        exit_code(&out),
+        1,
+        "it reported success while nothing could run what it placed: {}",
+        stderr(&out)
+    );
+    assert!(
+        sandbox.placed().is_file(),
+        "it refused instead of installing: {}",
+        stderr(&out)
+    );
     assert!(
         stderr(&out).contains(&format!("export PATH=\"{}", sandbox.bin().display())),
         "it did not print the line that fixes it, for the shell in $SHELL: {}",
@@ -1101,7 +1306,11 @@ fn no_writable_path_entry_still_installs_and_exits_nonzero() {
     // The same run under fish. Nothing else about the outcome changes; the one
     // line the user is asked to copy does.
     let fish = Sandbox::new(&node);
-    let out = fish.run_as(&["--install", "--no-configure"], "/usr/bin:/bin", "/opt/homebrew/bin/fish");
+    let out = fish.run_as(
+        &["--install", "--no-configure"],
+        "/usr/bin:/bin",
+        "/opt/homebrew/bin/fish",
+    );
     assert!(
         stderr(&out).contains(&format!("fish_add_path {}", fish.bin().display())),
         "a fish user is handed an `export` line, which fish rejects: {}",
@@ -1129,7 +1338,7 @@ fn no_writable_path_entry_still_installs_and_exits_nonzero() {
 /// is the same collision `digest_for` is anchored against.
 #[test]
 fn the_asset_name_matches_the_one_the_release_uploads() {
-    let uploaded = format!("{}.tar.gz", ask_rust("asset_name darwin arm64"));
+    let uploaded = format!("{}.tar.gz", ask_local("asset_name darwin arm64"));
 
     let asset: serde_json::Value = serde_json::from_str(&read("npm/asset.json")).expect("npm/asset.json is JSON");
     assert_eq!(
@@ -1171,10 +1380,23 @@ fn a_digest_mismatch_is_fatal_and_says_not_to_retry() {
     let out = sandbox.run(&["--install"]);
     let said = stderr(&out);
     assert_eq!(exit_code(&out), 1, "substituted bytes were installed: {said}");
-    assert_eq!(sandbox.fetched().len(), 1, "the asset was not actually downloaded, so nothing was verified: {said}");
-    assert!(said.contains("DO NOT RETRY"), "it does not say the one thing that matters: {said}");
-    assert!(said.contains(WRONG_DIGEST), "it does not print the digest it expected: {said}");
-    assert!(said.contains(&sandbox.tarball_digest), "it does not print the digest it got: {said}");
+    assert_eq!(
+        sandbox.fetched().len(),
+        1,
+        "the asset was not actually downloaded, so nothing was verified: {said}"
+    );
+    assert!(
+        said.contains("DO NOT RETRY"),
+        "it does not say the one thing that matters: {said}"
+    );
+    assert!(
+        said.contains(WRONG_DIGEST),
+        "it does not print the digest it expected: {said}"
+    );
+    assert!(
+        said.contains(&sandbox.tarball_digest),
+        "it does not print the digest it got: {said}"
+    );
 }
 
 /// **A verification that fails leaves the install directory as it found it.**
@@ -1210,7 +1432,11 @@ fn a_failed_verification_leaves_nothing_on_path() {
     missing.serve_a_404();
     let out = missing.run(&["--install"]);
     assert_eq!(exit_code(&out), 1, "a 404 was not a failure: {}", stderr(&out));
-    assert!(stderr(&out).contains("404"), "it does not report what the server said: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("404"),
+        "it does not report what the server said: {}",
+        stderr(&out)
+    );
     assert!(
         missing.bin_entries().is_empty(),
         "a failed download left {:?} in the install directory",
@@ -1222,7 +1448,11 @@ fn a_failed_verification_leaves_nothing_on_path() {
     let good = Sandbox::new(&node);
     let out = good.run(&["--install", "--no-configure"]);
     assert_eq!(exit_code(&out), 0, "{}", stderr(&out));
-    assert_eq!(good.bin_entries(), vec!["claude-status".to_string()], "a successful install left debris too");
+    assert_eq!(
+        good.bin_entries(),
+        vec!["claude-status".to_string()],
+        "a successful install left debris too"
+    );
 }
 
 /// **What was placed must report the version this package installs.**
@@ -1248,10 +1478,23 @@ fn a_version_mismatch_after_install_is_a_failure() {
 
     let out = sandbox.run(&["--install"]);
     let said = stderr(&out);
-    assert_eq!(exit_code(&out), 1, "a binary claiming a different version was accepted: {said}");
-    assert!(said.contains("9.9.9"), "it does not say what the binary reported: {said}");
-    assert!(said.contains(CRATE_VERSION), "it does not say what this package installs: {said}");
-    assert!(sandbox.placed().is_file(), "it deleted the one piece of evidence a user could look at");
+    assert_eq!(
+        exit_code(&out),
+        1,
+        "a binary claiming a different version was accepted: {said}"
+    );
+    assert!(
+        said.contains("9.9.9"),
+        "it does not say what the binary reported: {said}"
+    );
+    assert!(
+        said.contains(CRATE_VERSION),
+        "it does not say what this package installs: {said}"
+    );
+    assert!(
+        sandbox.placed().is_file(),
+        "it deleted the one piece of evidence a user could look at"
+    );
     assert!(
         !sandbox.receipt_path().exists(),
         "it wrote a receipt for an install it had just declared wrong — the next run would call it an upgrade"
@@ -1280,21 +1523,42 @@ fn the_receipt_records_the_digest_of_what_was_actually_placed() {
 
     let receipt = sandbox.receipt();
     let placed = sha256_of(&sandbox.placed());
-    assert_eq!(receipt["sha256"].as_str(), Some(placed.as_str()), "the receipt does not describe the file on PATH: {receipt}");
+    assert_eq!(
+        receipt["sha256"].as_str(),
+        Some(placed.as_str()),
+        "the receipt does not describe the file on PATH: {receipt}"
+    );
     assert_ne!(
         receipt["sha256"].as_str(),
         Some(sandbox.tarball_digest.as_str()),
         "the receipt holds the archive's digest, so no future run could ever match it"
     );
     assert_eq!(receipt["version"].as_str(), Some(CRATE_VERSION), "{receipt}");
-    assert_eq!(receipt["tag"].as_str(), Some(format!("v{CRATE_VERSION}").as_str()), "{receipt}");
-    assert_eq!(receipt["path"].as_str(), Some(sandbox.placed().display().to_string().as_str()), "{receipt}");
-    assert_eq!(receipt["configured"].as_bool(), Some(false), "a declined wiring was recorded as one that ran: {receipt}");
+    assert_eq!(
+        receipt["tag"].as_str(),
+        Some(format!("v{CRATE_VERSION}").as_str()),
+        "{receipt}"
+    );
+    assert_eq!(
+        receipt["path"].as_str(),
+        Some(sandbox.placed().display().to_string().as_str()),
+        "{receipt}"
+    );
+    assert_eq!(
+        receipt["configured"].as_bool(),
+        Some(false),
+        "a declined wiring was recorded as one that ran: {receipt}"
+    );
 
     // The directory, not just the file: the choice between `state`, `config`
     // and `cache` is the decision, and only the path records it.
     assert!(
-        sandbox.home().join(".config").read_dir().map(|mut d| d.next().is_none()).unwrap_or(true),
+        sandbox
+            .home()
+            .join(".config")
+            .read_dir()
+            .map(|mut d| d.next().is_none())
+            .unwrap_or(true),
         "something was written under ~/.config — that directory goes into dotfiles repos"
     );
     assert!(
@@ -1331,7 +1595,11 @@ fn configure_runs_only_on_explicit_consent_or_a_tty() {
         "an explicit `--configure` did not reach the binary: {}",
         stderr(&out)
     );
-    assert_eq!(consented.receipt()["configured"].as_bool(), Some(true), "the receipt does not record that wiring ran");
+    assert_eq!(
+        consented.receipt()["configured"].as_bool(),
+        Some(true),
+        "the receipt does not record that wiring ran"
+    );
 
     let silent = Sandbox::new(&node);
     let out = silent.run(&["--install"]);
@@ -1346,7 +1614,11 @@ fn configure_runs_only_on_explicit_consent_or_a_tty() {
         "it asked a question on something with no terminal to answer it — a pipeline would hang here: {}",
         stderr(&out)
     );
-    assert_eq!(silent.receipt()["configured"].as_bool(), Some(false), "the receipt claims wiring ran");
+    assert_eq!(
+        silent.receipt()["configured"].as_bool(),
+        Some(false),
+        "the receipt claims wiring ran"
+    );
 }
 
 /// **`--no-configure` is a decline, not a failure.**
@@ -1367,8 +1639,17 @@ fn no_configure_declines_without_prompting_and_names_the_command() {
     let sandbox = Sandbox::new(&node);
 
     let out = sandbox.run(&["--install", "--no-configure"]);
-    assert_eq!(exit_code(&out), 0, "a decline was reported as a failure: {}", stderr(&out));
-    assert!(!sandbox.home().join("configure-ran").exists(), "it wired anyway: {}", stderr(&out));
+    assert_eq!(
+        exit_code(&out),
+        0,
+        "a decline was reported as a failure: {}",
+        stderr(&out)
+    );
+    assert!(
+        !sandbox.home().join("configure-ran").exists(),
+        "it wired anyway: {}",
+        stderr(&out)
+    );
     assert!(
         !stderr(&out).contains("Wire Claude Code"),
         "it asked despite being told: {}",
@@ -1379,8 +1660,16 @@ fn no_configure_declines_without_prompting_and_names_the_command() {
         "it does not name the command the user now has to run themselves: {}",
         stderr(&out)
     );
-    assert!(sandbox.placed().is_file(), "declining the wiring skipped the install too");
-    assert_eq!(sandbox.receipt()["configured"].as_bool(), Some(false), "{}", sandbox.receipt());
+    assert!(
+        sandbox.placed().is_file(),
+        "declining the wiring skipped the install too"
+    );
+    assert_eq!(
+        sandbox.receipt()["configured"].as_bool(),
+        Some(false),
+        "{}",
+        sandbox.receipt()
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1398,7 +1687,11 @@ fn write_settings(home: &Path, value: &serde_json::Value) -> PathBuf {
     let dir = home.join(".claude");
     std::fs::create_dir_all(&dir).expect("~/.claude");
     let path = dir.join("settings.json");
-    std::fs::write(&path, format!("{}\n", serde_json::to_string_pretty(value).expect("JSON"))).expect("settings.json");
+    std::fs::write(
+        &path,
+        format!("{}\n", serde_json::to_string_pretty(value).expect("JSON")),
+    )
+    .expect("settings.json");
     path
 }
 
@@ -1481,14 +1774,26 @@ fn the_unwire_is_the_exact_inverse_of_configure() {
         let original = std::fs::read(&path).expect("read back");
 
         let out = configure_in(home.path());
-        assert_eq!(out.status.code(), Some(0), "--configure failed on {before}: {}", stderr(&out));
+        assert_eq!(
+            out.status.code(),
+            Some(0),
+            "--configure failed on {before}: {}",
+            stderr(&out)
+        );
 
         let wired = std::fs::read_to_string(&path).expect("configure wrote it");
         // CONTROL. An unwire that returns its input unchanged inverts anything,
         // so the wiring has to be shown to have happened first.
-        assert_ne!(wired.as_bytes(), original.as_slice(), "--configure changed nothing, so the round trip below is vacuous");
+        assert_ne!(
+            wired.as_bytes(),
+            original.as_slice(),
+            "--configure changed nothing, so the round trip below is vacuous"
+        );
         for key in ["statusLine", "subagentStatusLine", "claude-status --caps-hook"] {
-            assert!(wired.contains(key), "--configure did not write {key}, so the unwire has less to undo than it should: {wired}");
+            assert!(
+                wired.contains(key),
+                "--configure did not write {key}, so the unwire has less to undo than it should: {wired}"
+            );
         }
 
         let unwired = staged.probe(&format!(
@@ -1547,20 +1852,45 @@ fn the_unwire_keeps_another_tools_posttooluse_hooks() {
         }
     });
 
-    let answer = staged.probe(&format!("unwireSettings(JSON.parse({}))", serde_json::to_string(&settings.to_string()).expect("JSON")));
-    let groups = answer["settings"]["hooks"]["PostToolUse"].as_array().expect("the array survived");
+    let answer = staged.probe(&format!(
+        "unwireSettings(JSON.parse({}))",
+        serde_json::to_string(&settings.to_string()).expect("JSON")
+    ));
+    let groups = answer["settings"]["hooks"]["PostToolUse"]
+        .as_array()
+        .expect("the array survived");
 
-    assert_eq!(groups.len(), 2, "the wrong number of groups survived: {}", answer["settings"]);
-    assert_eq!(groups[0]["matcher"].as_str(), Some("Edit|Write"), "their group's matcher was rewritten: {}", groups[0]);
+    assert_eq!(
+        groups.len(),
+        2,
+        "the wrong number of groups survived: {}",
+        answer["settings"]
+    );
+    assert_eq!(
+        groups[0]["matcher"].as_str(),
+        Some("Edit|Write"),
+        "their group's matcher was rewritten: {}",
+        groups[0]
+    );
     assert_eq!(
         groups[0]["hooks"].as_array().map(Vec::len),
         Some(1),
         "their group did not keep exactly their hook: {}",
         groups[0]
     );
-    assert_eq!(groups[0]["hooks"][0]["command"].as_str(), Some("/usr/bin/fmt"), "{}", groups[0]);
+    assert_eq!(
+        groups[0]["hooks"][0]["command"].as_str(),
+        Some("/usr/bin/fmt"),
+        "{}",
+        groups[0]
+    );
 
-    let survivors: Vec<&str> = groups[1]["hooks"].as_array().expect("an array").iter().map(|e| e["command"].as_str().unwrap_or("")).collect();
+    let survivors: Vec<&str> = groups[1]["hooks"]
+        .as_array()
+        .expect("an array")
+        .iter()
+        .map(|e| e["command"].as_str().unwrap_or(""))
+        .collect();
     assert_eq!(
         survivors,
         vec!["claude-statusline --hook", "/opt/bin/claude-status-pro --caps-hook"],
@@ -1568,7 +1898,11 @@ fn the_unwire_keeps_another_tools_posttooluse_hooks() {
     );
 
     assert!(
-        answer["removed"].as_array().expect("an array").iter().any(|r| r == "hooks.PostToolUse"),
+        answer["removed"]
+            .as_array()
+            .expect("an array")
+            .iter()
+            .any(|r| r == "hooks.PostToolUse"),
         "it removed our hooks and did not report doing so: {}",
         answer["removed"]
     );
@@ -1599,14 +1933,27 @@ fn the_uninstall_refuses_a_binary_it_did_not_place() {
     // A really wired settings.json, so "unchanged" below is measured against
     // something the unwire would otherwise have plenty to do to.
     write_settings(&sandbox.home(), &serde_json::json!({ "model": "opus" }));
-    assert_eq!(configure_in(&sandbox.home()).status.code(), Some(0), "the fixture could not be wired");
+    assert_eq!(
+        configure_in(&sandbox.home()).status.code(),
+        Some(0),
+        "the fixture could not be wired"
+    );
     let settings_path = sandbox.home().join(".claude").join("settings.json");
     let wired = std::fs::read(&settings_path).expect("read back");
 
     let out = sandbox.run(&["--uninstall"]);
-    assert_eq!(exit_code(&out), 1, "it removed a binary it could not prove was ours: {}", stderr(&out));
+    assert_eq!(
+        exit_code(&out),
+        1,
+        "it removed a binary it could not prove was ours: {}",
+        stderr(&out)
+    );
     assert!(theirs.is_file(), "somebody else's binary was deleted");
-    assert!(stderr(&out).contains("--force"), "the refusal does not say how to get past it: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("--force"),
+        "the refusal does not say how to get past it: {}",
+        stderr(&out)
+    );
     assert_eq!(
         std::fs::read(&settings_path).expect("still there"),
         wired,
@@ -1631,9 +1978,15 @@ fn the_uninstall_refuses_a_binary_it_did_not_place() {
     let out = sandbox.run(&["--uninstall"]);
     assert_eq!(exit_code(&out), 0, "a proven uninstall failed: {}", stderr(&out));
     assert!(!theirs.exists(), "the binary is still on PATH: {}", stderr(&out));
-    assert!(!sandbox.receipt_path().exists(), "the receipt outlived the install it describes");
+    assert!(
+        !sandbox.receipt_path().exists(),
+        "the receipt outlived the install it describes"
+    );
     let after = std::fs::read_to_string(&settings_path).expect("still there");
-    assert!(!after.contains("claude-status"), "the wiring survived the uninstall: {after}");
+    assert!(
+        !after.contains("claude-status"),
+        "the wiring survived the uninstall: {after}"
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1680,7 +2033,7 @@ fn the_publish_npm_job_pins_a_digest_from_the_published_release() {
     let manifest = dir.path().join("SHA256SUMS");
     let tarball_digest = "1".repeat(64);
     let raw_digest = "2".repeat(64);
-    let asset = ask_rust("asset_name darwin arm64");
+    let asset = ask_local("asset_name darwin arm64");
     std::fs::write(
         &manifest,
         format!("{raw_digest}  {asset}\n{tarball_digest}  {asset}.tar.gz\n"),
@@ -1689,7 +2042,7 @@ fn the_publish_npm_job_pins_a_digest_from_the_published_release() {
 
     let out = bash(
         &format!(
-            "VERSION=9.8.7 {}/.config/mise/tasks/release/npm-package {} {}/staged",
+            "VERSION=9.8.7 python3 {}/.config/mise/tasks/release/npm-package.py {} {}/staged",
             root().display(),
             manifest.display(),
             dir.path().display()
@@ -1698,20 +2051,30 @@ fn the_publish_npm_job_pins_a_digest_from_the_published_release() {
     );
     assert!(out.status.success(), "the staging task failed: {}", stderr(&out));
 
-    let staged: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(dir.path().join("staged").join("asset.json")).expect("a staged asset.json"))
-            .expect("it is JSON");
+    let staged: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.path().join("staged").join("asset.json")).expect("a staged asset.json"),
+    )
+    .expect("it is JSON");
     assert_eq!(
         staged["sha256"].as_str(),
         Some(tarball_digest.as_str()),
         "the staged package pinned the wrong asset's digest — the raw binary's name is a prefix of the tarball's, and this is what that mistake looks like"
     );
-    assert_eq!(staged["name"].as_str(), Some(format!("{asset}.tar.gz").as_str()), "the staged package names the wrong asset");
-    assert_eq!(staged["tag"].as_str(), Some("v9.8.7"), "the staged package names the wrong tag");
+    assert_eq!(
+        staged["name"].as_str(),
+        Some(format!("{asset}.tar.gz").as_str()),
+        "the staged package names the wrong asset"
+    );
+    assert_eq!(
+        staged["tag"].as_str(),
+        Some("v9.8.7"),
+        "the staged package names the wrong tag"
+    );
 
-    let manifest_json: serde_json::Value =
-        serde_json::from_str(&std::fs::read_to_string(dir.path().join("staged").join("package.json")).expect("a staged package.json"))
-            .expect("it is JSON");
+    let manifest_json: serde_json::Value = serde_json::from_str(
+        &std::fs::read_to_string(dir.path().join("staged").join("package.json")).expect("a staged package.json"),
+    )
+    .expect("it is JSON");
     assert_eq!(
         manifest_json["version"].as_str(),
         serde_json::from_str::<serde_json::Value>(&read("npm/package.json")).expect("JSON")["version"].as_str(),
@@ -1722,7 +2085,11 @@ fn the_publish_npm_job_pins_a_digest_from_the_published_release() {
     // The staging is a COPY. `npm/` itself must not carry a tag's values home
     // from a release run.
     let tracked: serde_json::Value = serde_json::from_str(&read("npm/asset.json")).expect("JSON");
-    assert_ne!(tracked["sha256"].as_str(), Some(tarball_digest.as_str()), "the task rewrote the tracked npm/asset.json");
+    assert_ne!(
+        tracked["sha256"].as_str(),
+        Some(tarball_digest.as_str()),
+        "the task rewrote the tracked npm/asset.json"
+    );
 }
 
 /// **A manual dispatch cannot publish to npm.**
@@ -1868,7 +2235,10 @@ fn every_image_in_the_npm_readme_is_absolute() {
             let end = rest.find(close).unwrap_or(rest.len());
             let chunk = &rest[..end];
             let src = if marker == "<img" {
-                chunk.split("src=").nth(1).map(|s| s.trim().trim_matches(|c| c == '"' || c == '\n' || c == ' '))
+                chunk
+                    .split("src=")
+                    .nth(1)
+                    .map(|s| s.trim().trim_matches(|c| c == '"' || c == '\n' || c == ' '))
             } else if chunk.contains(".png") || chunk.contains(".svg") {
                 Some(chunk.trim())
             } else {
@@ -1909,7 +2279,10 @@ fn every_image_in_the_npm_readme_is_served_by_the_site() {
         .filter(|l| l.contains(".png") || l.contains(".svg"))
         .collect();
 
-    assert!(!live.is_empty(), "the readme has no images at all — this test is guarding nothing");
+    assert!(
+        !live.is_empty(),
+        "the readme has no images at all — this test is guarding nothing"
+    );
 
     for line in &live {
         assert!(

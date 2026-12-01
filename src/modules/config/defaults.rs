@@ -12,9 +12,9 @@
 //! the render-path write was removed. It is nonetheless **irreplaceable**: 28
 //! of its symbols are Nerd Font private-use
 //! codepoints that render as nothing or a box in most editors and are silently
-//! dropped by copy-paste. It is `-text -diff` in `.gitattributes` and excluded
-//! from dprint. Never edit it through an editor buffer; verify it by rendering,
-//! or through `tests/defaults_integrity.rs`, never by reading a diff.
+//! dropped by copy-paste. It is `-text -diff` in `assets/.gitattributes` and
+//! excluded from dprint. Never edit it through an editor buffer; verify it by
+//! rendering, or through `tests/defaults_integrity.rs`, never by reading a diff.
 
 /// The shipped defaults as raw JSON text.
 pub const DEFAULTS_JSON: &str = include_str!("../../../assets/claude-status.defaults.json");

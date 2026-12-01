@@ -148,9 +148,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Installs zola from .config/mise.toml. It is in the BASE config and not
-      # mise.dev.toml precisely so this line works — `MISE_ENV=ci` does not
-      # load the dev file.
+      # Installs zola from .config/mise/conf.d/rust/mise.ci.toml, which the
+      # rust tool of bootstrap writes for `MISE_ENV=ci` as well as for dev.
       - uses: jdx/mise-action@v4
 
       # Builds into site/public/ and then runs `zola check
