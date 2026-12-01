@@ -15,7 +15,7 @@ default_install_hook_types:
 # codepoints, and no trailing newline, because the renderer emits none. A hook
 # that appends one makes every golden fail. Regenerate with
 # `UPDATE_GOLDEN=1 cargo test --test golden`.
-exclude: (^|/)\.config/mise/locks/
+exclude: (^|/)\.config/mise/locks/|^tests/golden/
 repos:
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0

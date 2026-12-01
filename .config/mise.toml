@@ -19,4 +19,4 @@ minimum_release_age_excludes = [ "github:virajp/bootstrap" ]
 # The folders of the member projects within the repository
 MEMBERS = ""
 # Repository name, used for identification within the toolchain
-REPO_NAME = "adopt-bootstrap"
+REPO_NAME = "claude-status"
