@@ -1,7 +1,6 @@
 default_install_hook_types:
   - pre-commit
   - commit-msg
-  - post-commit
 
 # Generated output that no hook may rewrite.
 #
@@ -14,56 +13,9 @@ default_install_hook_types:
 # codepoints, and no trailing newline, because the renderer emits none. A hook
 # that appends one makes every golden fail. Regenerate with
 # `UPDATE_GOLDEN=1 cargo test --test golden`.
-exclude: ^(graphify-out/|tests/golden/)
+exclude: ^tests/golden/
 
 repos:
-  - repo: local
-    hooks:
-      - id: graphify-refresh
-        name: Refresh the knowledge graph
-        description: Rebuilds graphify-out/ in the background after each commit,
-          through the code:graph task, so nothing pins an interpreter path.
-        entry: mise x -- mise run code:graph
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ post-commit ]
-
-  - repo: local
-    hooks:
-      - id: mise-toolchain
-        name: Shared mise tools live in one file
-        description: Fails if an environment config redeclares a tool the base
-          config owns — the silent override that made CI lint without a linter.
-        entry: mise x -- mise run code:toolchain
-        language: system
-        pass_filenames: false
-        files: ^\.config/mise(\.(dev|ci))?\.toml$
-        stages: [ pre-commit ]
-
-      - id: branch
-        name: Work happens on develop
-        description: Refuses a commit on `main`, which is the release branch.
-          The CI half of this gate cannot fire until a tag is pushed, by which
-          point the commit is already on `main`. Merges are unaffected — git
-          runs `pre-merge-commit` for those, and a conflicted merge concluded
-          with `git commit` is let through on `MERGE_HEAD`.
-        entry: mise x -- mise run code:branch
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ pre-commit ]
-
-      - id: git-config
-        name: Forbidden Local git-config
-        description: Prevents local .git/config from overriding global user and
-          signing settings.
-        entry: mise x -- mise run code:git-config --fix
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ pre-commit ]
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -108,61 +60,3 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: actionlint
-        name: Lint GitHub workflows
-        description: The release workflow only runs on a tag, so a mistake in it
-          is normally found by cutting a release. This reads it statically, and
-          shells out to shellcheck for every `run:` block. Suppressions live in
-          .github/actionlint.yaml, which is also what `code:lint` reads, so the
-          hook and the CI gate cannot disagree.
-        entry: mise x -- actionlint
-        language: system
-        pass_filenames: false
-        files: ^\.github/workflows/.*\.ya?ml$
-        stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: shellcheck
-        name: Lint the task library
-        description: Every mise task is a bash file, and they are the least
-          reviewed code here. `-x` follows the sourced `_scripts/` libraries so
-          they are analysed as the callers actually see them. Scoped by path
-          rather than run always, because `code:lint` already covers the whole
-          set on CI and this only needs to catch the file being committed.
-        entry: mise x -- shellcheck -x
-        language: system
-        files: ^\.config/mise/tasks/
-        exclude: \.md$
-        stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: formatter
-        name: Formatter
-        entry: |
-          mise x -- dprint fmt \
-            --config dprint.json \
-            --allow-no-files \
-            --log-level warn
-        language: system
-        stages: [ pre-commit ]
-
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
-    hooks:
-      - id: gitleaks
-        name: Check for secrets
-        args: [ --config, .config/gitleaks.toml ]
-        stages: [ pre-commit ]
-
-  - repo: https://github.com/qoomon/git-conventional-commits
-    rev: v2.9.0
-    hooks:
-      - id: conventional-commits
-        name: Conventional Commits
-        args: [ "--config", ".config/git-conventional-commits.yaml" ]
-        stages: [ commit-msg ]

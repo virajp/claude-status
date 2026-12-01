@@ -1,0 +1,5 @@
+# Repository-owned: bootstrap syncs the root .gitattributes, and git also reads
+# this file. Nerd Font private-use codepoints: never EOL-normalise, never show
+# as a diff. A lost glyph here is unrecoverable — verify by rendering, not by
+# reading.
+claude-status.defaults.json -text -diff
