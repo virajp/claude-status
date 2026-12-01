@@ -406,8 +406,6 @@ mise	.config/mise/tasks/setup/mise.py
 mise	.config/mise/tasks/test/_default.py
 mise	.config/mise/tasks/test/e2e/_default.py
 mise	.config/mise/tasks/test/golden/_default.py
-node	.claude/skills/typescript/SKILL.md
-node	.claude/skills/typescript/references/conventions.md
 node	.config/mise/conf.d/node/mise.dev.toml
 node	.config/mise/tasks/setup/deps/40-node.py
 osv-scanner	.config/mise/conf.d/osv-scanner/mise.dev.toml
