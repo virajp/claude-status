@@ -37,7 +37,10 @@ mod tests {
         // exactly the substitution the warning exists to prevent.
         let expected = std::env::var("HOME").expect("a test process always has $HOME");
         assert_eq!(home(), Some(PathBuf::from(&expected)));
-        assert!(!expected.contains("Application Support"), "$HOME is not a platform config directory");
+        assert!(
+            !expected.contains("Application Support"),
+            "$HOME is not a platform config directory"
+        );
     }
 
     #[test]

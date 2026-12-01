@@ -157,8 +157,10 @@ fn every_generated_control_asks_for_an_accessible_name() {
     let js = read("site/static/config-generator.js");
 
     for (construct, needle) in [
-        ("the oneOf mode switcher", "class: \"gen-mode\""),
-        ("an open map's add-a-key box", "placeholder: \"new key\""),
+        // The values only: dprint's `quoteProps = "consistent"` quotes a key
+        // when another key of the same object needs quotes (`"aria-label"`).
+        ("the oneOf mode switcher", "\"gen-mode\""),
+        ("an open map's add-a-key box", "\"new key\""),
     ] {
         let at = js.find(needle).unwrap_or_else(|| {
             panic!("{construct} is gone from the generator — this guard is now scanning for nothing")

@@ -97,7 +97,8 @@ use crate::json::write_json_atomic_pretty;
 /// mirror of the defaults asset — and `distribution/01` deleted both with the
 /// installer. An earlier version of this comment said there was one other
 /// copy; there are several, and the count is smaller than it was.
-pub const SCHEMA_URL: &str = "https://raw.githubusercontent.com/virajp/claude-status/main/schemas/claude-status.schema.json";
+pub const SCHEMA_URL: &str =
+    "https://raw.githubusercontent.com/virajp/claude-status/main/schemas/claude-status.schema.json";
 
 /// The `$schema` key itself, which [`Config`] does not model — it is an
 /// unknown key to the types, deliberately.
@@ -266,7 +267,10 @@ mod tests {
     #[test]
     fn an_untouched_config_emits_only_the_schema() {
         assert_eq!(non_defaults(&Config::default()), json!({ "$schema": SCHEMA_URL }));
-        assert_eq!(non_defaults(&layers::load(None, None).config), json!({ "$schema": SCHEMA_URL }));
+        assert_eq!(
+            non_defaults(&layers::load(None, None).config),
+            json!({ "$schema": SCHEMA_URL })
+        );
     }
 
     /// Criterion 3, and the failure this module exists to prevent: emitting the
@@ -279,7 +283,11 @@ mod tests {
 
         let out = non_defaults(&config);
         assert_eq!(out["palette"], json!({ "blue": [1, 2, 3] }));
-        assert_eq!(out["palette"].as_object().unwrap().len(), 1, "the other nine colours were frozen: {out}");
+        assert_eq!(
+            out["palette"].as_object().unwrap().len(),
+            1,
+            "the other nine colours were frozen: {out}"
+        );
         assert_eq!(out.as_object().unwrap().len(), 2, "and nothing else came along: {out}");
     }
 
@@ -354,7 +362,11 @@ mod tests {
 
         let order = |c: &Config| c.subagent.statuses.keys().cloned().collect::<Vec<_>>();
         assert_eq!(order(&before), ["done", "error", "pending", "running", "mine"]);
-        assert_eq!(order(&after), order(&before), "the reload re-ranked the buckets: {emitted}");
+        assert_eq!(
+            order(&after),
+            order(&before),
+            "the reload re-ranked the buckets: {emitted}"
+        );
         assert_eq!(before.subagent.statuses, after.subagent.statuses);
     }
 
@@ -379,7 +391,11 @@ mod tests {
             shipped.keys().collect::<Vec<_>>(),
             "deep_merge, not this module, is where a reorder is lost",
         );
-        assert_eq!(non_defaults(&before), json!({ "$schema": SCHEMA_URL }), "and nothing differs to emit");
+        assert_eq!(
+            non_defaults(&before),
+            json!({ "$schema": SCHEMA_URL }),
+            "and nothing differs to emit"
+        );
     }
 
     /// The `f64` case the differ's doc comment argues about, made concrete.
@@ -398,7 +414,11 @@ mod tests {
         for written in [json!(15), json!(15.0)] {
             let config = load_user(&home, &json!({ "spend": { "refreshMinutes": written } }));
             assert_eq!(config.spend.refresh_minutes, 15.0);
-            assert_eq!(non_defaults(&config), json!({ "$schema": SCHEMA_URL }), "{written} was emitted as a change");
+            assert_eq!(
+                non_defaults(&config),
+                json!({ "$schema": SCHEMA_URL }),
+                "{written} was emitted as a change"
+            );
         }
 
         // And a genuine change still is emitted — including a fractional one,
@@ -431,8 +451,16 @@ mod tests {
         let typed = serde_json::to_value(Config::default()).expect("the default serialises");
 
         // The hazard: the two representations of the same number differ.
-        assert_eq!(raw["spend"]["refreshMinutes"], json!(15), "the asset carries a JSON integer");
-        assert_eq!(typed["spend"]["refreshMinutes"], json!(15.0), "the typed default carries a float");
+        assert_eq!(
+            raw["spend"]["refreshMinutes"],
+            json!(15),
+            "the asset carries a JSON integer"
+        );
+        assert_eq!(
+            typed["spend"]["refreshMinutes"],
+            json!(15.0),
+            "the typed default carries a float"
+        );
         assert_ne!(
             raw["spend"]["refreshMinutes"], typed["spend"]["refreshMinutes"],
             "`serde_json` compares `Number(15)` and `Number(15.0)` as equal, so this test is now inert",
@@ -443,8 +471,14 @@ mod tests {
         let (_dir, home) = tmp();
         let untouched = load_user(&home, &json!({ "defaultFg": "aqua" }));
         let out = non_defaults(&untouched);
-        assert!(out.get("spend").is_none(), "refreshMinutes was emitted unprompted: {out}");
-        assert!(out.get("subagent").is_none(), "descBudgetFraction was emitted unprompted: {out}");
+        assert!(
+            out.get("spend").is_none(),
+            "refreshMinutes was emitted unprompted: {out}"
+        );
+        assert!(
+            out.get("subagent").is_none(),
+            "descBudgetFraction was emitted unprompted: {out}"
+        );
     }
 
     /// **The second limitation, and it is not the palette one.**
@@ -482,7 +516,10 @@ mod tests {
             json!({ "subagent": { "statuses": "x" } }),
         ] {
             let (before, after, emitted) = round_trip(layer.clone());
-            assert!(before.subagent.statuses.is_empty(), "{layer} did not degrade as expected");
+            assert!(
+                before.subagent.statuses.is_empty(),
+                "{layer} did not degrade as expected"
+            );
             assert_eq!(
                 after.subagent.statuses.len(),
                 4,
@@ -493,7 +530,10 @@ mod tests {
 
         // The same shape one level down, where a dropped *entry* is restored
         // rather than a dropped table.
-        for layer in [json!({ "symbols": { "model": 5 } }), json!({ "segments": { "model": 5 } })] {
+        for layer in [
+            json!({ "symbols": { "model": 5 } }),
+            json!({ "segments": { "model": 5 } }),
+        ] {
             let (before, after, _) = round_trip(layer.clone());
             assert_ne!(before, after, "{layer}");
         }
@@ -525,7 +565,10 @@ mod tests {
         let config = load_user(&home, &json!({ "defaultFg": null }));
         assert_eq!(config.default_fg, None);
 
-        assert_eq!(non_defaults(&config), json!({ "$schema": SCHEMA_URL, "defaultFg": null }));
+        assert_eq!(
+            non_defaults(&config),
+            json!({ "$schema": SCHEMA_URL, "defaultFg": null })
+        );
     }
 
     /// The property the rest of this module is in service of, over a config
@@ -565,7 +608,10 @@ mod tests {
             },
         }));
 
-        assert_eq!(before, after, "the round trip lost or invented something. emitted:\n{emitted:#}");
+        assert_eq!(
+            before, after,
+            "the round trip lost or invented something. emitted:\n{emitted:#}"
+        );
         // Not vacuous: the config genuinely moved off the defaults.
         assert_ne!(before, Config::default());
     }
@@ -591,7 +637,10 @@ mod tests {
         let text = std::fs::read_to_string(&path).unwrap();
         assert!(text.ends_with("}\n"), "not newline-terminated: {text:?}");
         assert!(text.contains('\n'), "written as one line: {text:?}");
-        assert_eq!(layers::load(Some(&out_home), None).config.default_fg, Some(json!("aqua")));
+        assert_eq!(
+            layers::load(Some(&out_home), None).config.default_fg,
+            Some(json!("aqua"))
+        );
     }
 
     /// The writer creates its own directory — `~/.config/claude-status/` will

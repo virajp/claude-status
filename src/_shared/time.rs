@@ -12,7 +12,10 @@ use serde_json::Value;
 /// Called once per render, at the boundary. Everything downstream takes the
 /// result as a parameter, so a golden test can pin the clock.
 pub fn now_ms() -> i64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .unwrap_or(0)
 }
 
 /// Normalises a `resets_at` value to epoch milliseconds.
@@ -95,7 +98,8 @@ fn parse_date(s: &str) -> Option<i64> {
             }
         },
     };
-    if parts.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) || !(0..=59).contains(&second) {
+    if parts.next().is_some() || !(0..=23).contains(&hour) || !(0..=59).contains(&minute) || !(0..=59).contains(&second)
+    {
         return None;
     }
 
@@ -181,7 +185,14 @@ mod tests {
 
     #[test]
     fn non_scalars_and_null_are_rejected() {
-        for v in [json!(null), json!(true), json!(false), json!({}), json!([]), json!([1_774_200_000i64])] {
+        for v in [
+            json!(null),
+            json!(true),
+            json!(false),
+            json!({}),
+            json!([]),
+            json!([1_774_200_000i64]),
+        ] {
             assert_eq!(to_epoch_ms(&v), None, "{v} should not normalise");
         }
     }
@@ -192,8 +203,14 @@ mod tests {
         assert_eq!(to_epoch_ms(&json!("2026-08-19")), Some(1_787_097_600_000));
         assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00:00Z")), Some(1_787_140_800_000));
         assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00:00.500Z")), Some(1_787_140_800_500));
-        assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00:00+02:00")), Some(1_787_133_600_000));
-        assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00:00-05:00")), Some(1_787_158_800_000));
+        assert_eq!(
+            to_epoch_ms(&json!("2026-08-19T12:00:00+02:00")),
+            Some(1_787_133_600_000)
+        );
+        assert_eq!(
+            to_epoch_ms(&json!("2026-08-19T12:00:00-05:00")),
+            Some(1_787_158_800_000)
+        );
         assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00Z")), Some(1_787_140_800_000));
         // No offset: read as UTC here, local time in JS. See the doc comment.
         assert_eq!(to_epoch_ms(&json!("2026-08-19T12:00:00")), Some(1_787_140_800_000));
@@ -209,8 +226,8 @@ mod tests {
             "2026-13-01",
             "2026-08-19T25:00:00Z",
             "2026-08-19X12:00:00Z",
-            "2026-+8-19",              // `str::parse` would accept the sign
-            "2026-08-19T12:00:60Z",    // node rejects a 60th second
+            "2026-+8-19",                    // `str::parse` would accept the sign
+            "2026-08-19T12:00:60Z",          // node rejects a 60th second
             "2026-08-19T12:00:00+a\u{20ac}", // a multi-byte offset: must not panic
             "2026-08-19T12:00:00+9999",
         ] {

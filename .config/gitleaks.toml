@@ -11,15 +11,15 @@ useDefault = true
 
 [[rules]]
 description = "RevenueCat public API key"
-id          = "revenuecat-api-key"
-regex       = '''(apple_|google_)[A-Za-z0-9]{20,}'''
-tags        = [ "api-key", "revenuecat" ]
+id = "revenuecat-api-key"
+regex = '''(apple_|google_)[A-Za-z0-9]{20,}'''
+tags = [ "api-key", "revenuecat" ]
 
 [[rules]]
 description = "Grafana Cloud API key"
-id          = "grafana-cloud-api-key"
-regex       = '''glc_[A-Za-z0-9+/]{40,}'''
-tags        = [ "api-key", "grafana" ]
+id = "grafana-cloud-api-key"
+regex = '''glc_[A-Za-z0-9+/]{40,}'''
+tags = [ "api-key", "grafana" ]
 
 # **Generated and gitignored trees, which `gitleaks dir` walks anyway.**
 #
@@ -38,10 +38,10 @@ tags        = [ "api-key", "grafana" ]
 # source is how a scanner quietly stops scanning.
 [allowlist]
 paths = [
-'''node_modules/*''',
-'''graphify-out/*''',
-'''docs/scratchpad/*''',
-'''docs/memory/*''',
-'''target/*''',
-'''site/public/*''',
+  '''node_modules/*''',
+  '''graphify-out/*''',
+  '''docs/scratchpad/*''',
+  '''docs/memory/*''',
+  '''target/*''',
+  '''site/public/*''',
 ]

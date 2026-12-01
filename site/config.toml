@@ -41,7 +41,7 @@
 base_url = "https://claude-status.virajp.dev"
 
 description = "A powerline status line for Claude Code, in Rust."
-title       = "claude-status"
+title = "claude-status"
 
 # No SCSS to compile — `static/style.css` is hand-written CSS served as-is.
 compile_sass = false
@@ -63,7 +63,7 @@ build_search_index = false
 generate_feeds = false
 
 [markdown]
-render_emoji      = false
+render_emoji = false
 smart_punctuation = true
 
 # Every external link opens in a new tab, so reading the docs is never
@@ -79,7 +79,7 @@ smart_punctuation = true
 # `no_referrer` implies the `noopener` half that actually matters: without it
 # the opened tab gets a handle on this one through `window.opener` and can
 # navigate it.
-external_links_no_referrer  = true
+external_links_no_referrer = true
 external_links_target_blank = true
 
 [markdown.highlighting]

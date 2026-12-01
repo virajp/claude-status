@@ -4,26 +4,25 @@
 //! only after the renderer has returned a complete `String`. Streaming segments
 //! could emit half a bar and *then* the fallback, which is worse than either.
 
-
 use std::fmt::Write as _;
 use std::io::{IsTerminal, Read, Write as _};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::PathBuf;
 
+use crate::_runtime::configure;
 use crate::_shared::paint::{self, Health, Marked};
 use crate::_shared::paths::home;
+use crate::_shared::proc;
 use crate::cli::{Cli, HELP, MISSING_FLAG, Mode, VERSION};
 use crate::config::layers::{self, Layers};
 use crate::config::{Config, SegmentEntry, validate};
 use crate::git::GitFacts;
+use crate::modules::caps;
+use crate::modules::settings;
+use crate::modules::spend;
 use crate::payload::MainFacts;
 use crate::render::main_bar::render_main;
 use crate::render::subagent;
-use crate::_runtime::configure;
-use crate::_shared::proc;
-use crate::modules::spend;
-use crate::modules::caps;
-use crate::modules::settings;
 use crate::{cli, git, json, payload, time, usage};
 
 /// What the bar falls back to when a render panics: U+26A1, a space, `Claude`.
@@ -75,7 +74,10 @@ fn report_unknown(cli: &Cli) {
     // hands straight to the terminal. `diag` then filters what escaping alone
     // leaves, one line at a time.
     for arg in &cli.unknown {
-        crate::_shared::diag(Health::Warn, &format!("claude-status: unrecognised argument {arg:?} (run --help)"));
+        crate::_shared::diag(
+            Health::Warn,
+            &format!("claude-status: unrecognised argument {arg:?} (run --help)"),
+        );
     }
     if cli.mode != Mode::Help {
         crate::_shared::diag_report(HELP);
@@ -143,7 +145,10 @@ fn render_statusline(doctor: bool) -> String {
         Ok(bar) => bar,
         Err(payload) => {
             // The real error goes to stderr; stdout still gets a usable line.
-            crate::_shared::diag(Health::Bad, &format!("claude-status error: {}", panic_message(&payload)));
+            crate::_shared::diag(
+                Health::Bad,
+                &format!("claude-status error: {}", panic_message(&payload)),
+            );
             FALLBACK_LINE.to_string()
         }
     }
@@ -157,7 +162,10 @@ fn caps_hook() -> String {
     match catch_unwind(AssertUnwindSafe(build_caps_directive)) {
         Ok(out) => out,
         Err(payload) => {
-            crate::_shared::diag(Health::Bad, &format!("claude-status error: {}", panic_message(&payload)));
+            crate::_shared::diag(
+                Health::Bad,
+                &format!("claude-status error: {}", panic_message(&payload)),
+            );
             String::new()
         }
     }
@@ -195,8 +203,12 @@ fn build_caps_directive() -> String {
 
     // The budget figure is the refresh child's, read from its cache. A seat
     // without a budget block yields `None`, which never breaches.
-    let usage = caps::Usage::from_mirror(&mirror)
-        .with_spend(spend::cache::path().as_deref().and_then(spend::cache::read_from).as_ref());
+    let usage = caps::Usage::from_mirror(&mirror).with_spend(
+        spend::cache::path()
+            .as_deref()
+            .and_then(spend::cache::read_from)
+            .as_ref(),
+    );
 
     let Some((level, directive)) = caps::level(&usage, &caps, time::now_ms()) else {
         return String::new();
@@ -206,7 +218,9 @@ fn build_caps_directive() -> String {
     // `<sid>.json`, and during the transition the JS hook writes it too. A
     // machine running both must not double-fire.
     let state = dir.join(format!("{session_id}.state.json"));
-    let last = json::read_json_file(&state).and_then(|s| json::opt_f64(&s, "level")).unwrap_or(0.0);
+    let last = json::read_json_file(&state)
+        .and_then(|s| json::opt_f64(&s, "level"))
+        .unwrap_or(0.0);
     if f64::from(level) <= last {
         return String::new();
     }
@@ -228,7 +242,10 @@ fn render_subagent() -> String {
     match catch_unwind(AssertUnwindSafe(build_panel)) {
         Ok(panel) => panel,
         Err(payload) => {
-            crate::_shared::diag(Health::Bad, &format!("claude-status error: {}", panic_message(&payload)));
+            crate::_shared::diag(
+                Health::Bad,
+                &format!("claude-status error: {}", panic_message(&payload)),
+            );
             String::new()
         }
     }
@@ -247,10 +264,18 @@ fn build_panel() -> String {
 
     // The repo config layer still comes from the resolved git root, so a panel
     // does pick up per-repo theming.
-    let root = cwd.as_deref().map(PathBuf::from).and_then(|c| git::find_root_and_branch(&c).0);
+    let root = cwd
+        .as_deref()
+        .map(PathBuf::from)
+        .and_then(|c| git::find_root_and_branch(&c).0);
     let layers = layers::load(home().as_deref(), root.as_deref());
 
-    subagent::render_panel(&payload, &layers.config, time::now_ms(), std::env::var("COLUMNS").ok().as_deref())
+    subagent::render_panel(
+        &payload,
+        &layers.config,
+        time::now_ms(),
+        std::env::var("COLUMNS").ok().as_deref(),
+    )
 }
 
 fn build_bar(narrate: &dyn Fn(&str)) -> String {
@@ -263,7 +288,11 @@ fn build_bar(narrate: &dyn Fn(&str)) -> String {
 
     // The mirror runs before anything that can fail, and is gated on neither
     // the layout nor git: a broken config must not cost the caps hook its data.
-    usage::mirror(&facts, usage::usage_dir_from_env().as_deref(), facts.session_id.as_deref());
+    usage::mirror(
+        &facts,
+        usage::usage_dir_from_env().as_deref(),
+        facts.session_id.as_deref(),
+    );
 
     // Root first, because the repo config layer is read from it, and only then
     // is `worktreePattern` available to match with.
@@ -273,7 +302,9 @@ fn build_bar(narrate: &dyn Fn(&str)) -> String {
         None => (None, None),
     };
     let project = root.as_deref().and_then(git::project);
-    narrate(&format!("repo root: {root:?}, branch: {branch:?}, project: {project:?}"));
+    narrate(&format!(
+        "repo root: {root:?}, branch: {branch:?}, project: {project:?}"
+    ));
 
     // Read, and only read. `--statusline` used to be able to *create* the repo
     // layer it did not find, which made the one surface that redraws every four
@@ -282,21 +313,35 @@ fn build_bar(narrate: &dyn Fn(&str)) -> String {
     let layers = layers::load(home().as_deref(), root.as_deref());
 
     for source in &layers.sources {
-        narrate(&format!("config layer {}: {:?} {}", source.label, source.path, source.state.label()));
+        narrate(&format!(
+            "config layer {}: {:?} {}",
+            source.label,
+            source.path,
+            source.state.label()
+        ));
         if !source.ignored.is_empty() {
-            narrate(&format!("config layer {} ignored: {}", source.label, source.ignored.join(", ")));
+            narrate(&format!(
+                "config layer {} ignored: {}",
+                source.label,
+                source.ignored.join(", ")
+            ));
         }
     }
 
     let mut git_facts = GitFacts {
-        worktree_subpath: cwd_path.as_deref().and_then(|c| git::worktree_subpath(c, &layers.config.worktree_matcher())),
+        worktree_subpath: cwd_path
+            .as_deref()
+            .and_then(|c| git::worktree_subpath(c, &layers.config.worktree_matcher())),
         root,
         branch,
         project,
         ..Default::default()
     };
     git::resolve_markers(&mut git_facts);
-    narrate(&format!("git markers: ahead={} +{} -{}", git_facts.ahead, git_facts.additions, git_facts.deletions));
+    narrate(&format!(
+        "git markers: ahead={} +{} -{}",
+        git_facts.ahead, git_facts.additions, git_facts.deletions
+    ));
 
     let (spend, models) = resolve_spend(&layers.config, facts.now_ms, narrate);
     render_main(&facts, &git_facts, &layers.config, spend.as_deref(), models.as_deref())
@@ -491,7 +536,12 @@ fn doctor_report_with(spend_section: &dyn Fn(&Config) -> Marked) -> String {
         // repo layer may not say that — while these rows carry their own
         // marker (`⚠` or `·`) and a second column repeating it would be noise
         // on every line.
-        for finding in source.raw.as_ref().map(|raw| validate::findings(raw, &validation)).unwrap_or_default() {
+        for finding in source
+            .raw
+            .as_ref()
+            .map(|raw| validate::findings(raw, &validation))
+            .unwrap_or_default()
+        {
             let _ = writeln!(out, "{}", continuation("", &field(&finding.line())));
             out.mark(Health::Warn);
         }
@@ -510,8 +560,16 @@ fn doctor_report_with(spend_section: &dyn Fn(&Config) -> Marked) -> String {
     }
 
     let _ = writeln!(out, "\nGIT");
-    let _ = writeln!(out, "  cwd:      {}", field(&cwd.as_ref().map_or("<unknown>".into(), |c| c.display().to_string())));
-    let _ = writeln!(out, "  root:     {}", field(&root.as_ref().map_or("<none>".into(), |r| r.display().to_string())));
+    let _ = writeln!(
+        out,
+        "  cwd:      {}",
+        field(&cwd.as_ref().map_or("<unknown>".into(), |c| c.display().to_string()))
+    );
+    let _ = writeln!(
+        out,
+        "  root:     {}",
+        field(&root.as_ref().map_or("<none>".into(), |r| r.display().to_string()))
+    );
     // How the `project` segment identified the repository: kind, the name it
     // draws without a `projectName`, and the identity root the name came from.
     let project = root.as_deref().and_then(git::project);
@@ -523,14 +581,20 @@ fn doctor_report_with(spend_section: &dyn Fn(&Config) -> Marked) -> String {
     let _ = writeln!(out, "  branch:   {}", field(branch.as_deref().unwrap_or("<none>")));
 
     let mut git_facts = GitFacts {
-        worktree_subpath: cwd.as_deref().and_then(|c| git::worktree_subpath(c, &config.worktree_matcher())),
+        worktree_subpath: cwd
+            .as_deref()
+            .and_then(|c| git::worktree_subpath(c, &config.worktree_matcher())),
         root,
         branch,
         project,
         ..Default::default()
     };
     git::resolve_markers(&mut git_facts);
-    let _ = writeln!(out, "  worktree: {}", field(git_facts.worktree_subpath.as_deref().unwrap_or("<none>")));
+    let _ = writeln!(
+        out,
+        "  worktree: {}",
+        field(git_facts.worktree_subpath.as_deref().unwrap_or("<none>"))
+    );
     let _ = writeln!(out, "  ahead:    {}", git_facts.ahead);
     let _ = writeln!(out, "  dirty:    +{} -{}", git_facts.additions, git_facts.deletions);
 
@@ -616,7 +680,10 @@ fn claude_wiring() -> Vec<(Health, String)> {
         // Yellow, not red: nothing is broken, and the row already names the
         // one command that fixes it.
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-            return vec![(Health::Warn, format!("{} does not exist — run --configure to create it", path.display()))];
+            return vec![(
+                Health::Warn,
+                format!("{} does not exist — run --configure to create it", path.display()),
+            )];
         }
         // Red: a file is there and this binary cannot use it, which is also
         // the case `--configure` refuses rather than repairs.
@@ -633,9 +700,15 @@ fn claude_wiring() -> Vec<(Health, String)> {
     // train them to ignore the colour.
     let mut rows: Vec<(Health, String)> = ["statusLine", "subagentStatusLine"]
         .iter()
-        .map(|key| match settings.get(key).and_then(|k| k.get("command")).and_then(|c| c.as_str()) {
-            Some(command) => (Health::Ok, format!("{key:20} {command}")),
-            None => (Health::Warn, format!("{key:20} <not set>")),
+        .map(|key| {
+            match settings
+                .get(key)
+                .and_then(|k| k.get("command"))
+                .and_then(|c| c.as_str())
+            {
+                Some(command) => (Health::Ok, format!("{key:20} {command}")),
+                None => (Health::Warn, format!("{key:20} <not set>")),
+            }
         })
         .collect();
 
@@ -700,7 +773,6 @@ fn sample_facts() -> MainFacts {
     }
 }
 
-
 /// One write, after the whole string exists.
 fn write_stdout(output: &str) {
     let stdout = std::io::stdout();
@@ -721,7 +793,13 @@ fn panic_message(payload: &Box<dyn std::any::Any + Send>) -> String {
 
 /// Renders a bar from already-built facts. The seam the golden tests use, and
 /// the one place a caller can pin the clock.
-pub fn render_bar(facts: &MainFacts, git: &GitFacts, config: &Config, spend: Option<&str>, models: Option<&str>) -> String {
+pub fn render_bar(
+    facts: &MainFacts,
+    git: &GitFacts,
+    config: &Config,
+    spend: Option<&str>,
+    models: Option<&str>,
+) -> String {
     render_main(facts, git, config, spend, models)
 }
 
@@ -731,7 +809,12 @@ mod tests {
 
     /// A `Cli` for a mode that takes no modifiers.
     fn plain(mode: Mode) -> Cli {
-        Cli { mode, doctor: false, dry_run: false, unknown: Vec::new() }
+        Cli {
+            mode,
+            doctor: false,
+            dry_run: false,
+            unknown: Vec::new(),
+        }
     }
 
     #[test]
@@ -741,7 +824,12 @@ mod tests {
         assert_eq!(out.stdout, expected);
         assert_eq!(out.code, 0);
 
-        let with_doctor = dispatch(Cli { mode: Mode::Version, doctor: true, dry_run: false, unknown: Vec::new() });
+        let with_doctor = dispatch(Cli {
+            mode: Mode::Version,
+            doctor: true,
+            dry_run: false,
+            unknown: Vec::new(),
+        });
         assert_eq!(with_doctor.stdout, expected, "--doctor must not decorate the version");
     }
 
@@ -805,12 +893,19 @@ mod tests {
     /// Wiring rows as one string, for the tests that assert on their text
     /// rather than on the health beside it.
     fn joined(rows: &[(Health, String)]) -> String {
-        rows.iter().map(|(_, line)| line.as_str()).collect::<Vec<_>>().join("\n")
+        rows.iter()
+            .map(|(_, line)| line.as_str())
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     /// As [`joined`], for the two tests that build the rows themselves.
     fn wiring_text() -> String {
-        claude_wiring().into_iter().map(|(_, line)| line).collect::<Vec<_>>().join("\n")
+        claude_wiring()
+            .into_iter()
+            .map(|(_, line)| line)
+            .collect::<Vec<_>>()
+            .join("\n")
     }
 
     #[test]
@@ -831,7 +926,10 @@ mod tests {
         let report = joined(&rows);
         assert!(report.contains("--statusline"), "{report}");
         assert!(report.contains("--subagent"), "{report}");
-        assert!(report.contains("--caps-hook"), "the caps hook must be reported: {report}");
+        assert!(
+            report.contains("--caps-hook"),
+            "the caps hook must be reported: {report}"
+        );
     }
 
     /// `--configure` creates a missing `settings.json` and **refuses** one it
@@ -871,7 +969,10 @@ mod tests {
 
         let broken = wiring_text();
         assert!(broken.contains("not valid JSON"), "{broken}");
-        assert!(!broken.contains("--configure"), "a file --configure will refuse must not be sold as its job: {broken}");
+        assert!(
+            !broken.contains("--configure"),
+            "a file --configure will refuse must not be sold as its job: {broken}"
+        );
     }
 
     #[test]
@@ -899,7 +1000,10 @@ mod tests {
         }));
 
         let report = joined(&rows);
-        assert!(report.contains("context-caps.js"), "a stale hook must be visible: {report}");
+        assert!(
+            report.contains("context-caps.js"),
+            "a stale hook must be visible: {report}"
+        );
     }
 
     /// `--doctor` reports the wiring `--configure` is about to change, so the
@@ -921,8 +1025,7 @@ mod tests {
                 "hooks": { "PostToolUse": [{ "hooks": [{ "type": "command", "command": command }] }] },
             }));
             let reported = joined(&rows).contains(command);
-            let ours = settings::hook_ownership_of(Some(&serde_json::json!(command)))
-                != settings::Ownership::Foreign;
+            let ours = settings::hook_ownership_of(Some(&serde_json::json!(command))) != settings::Ownership::Foreign;
             assert_eq!(reported, ours, "{command:?} is reported={reported} but owned={ours}");
         }
     }
@@ -938,7 +1041,10 @@ mod tests {
         }));
 
         let report = joined(&rows);
-        assert!(!report.contains("some-other-linter"), "a foreign hook is not ours to report: {report}");
+        assert!(
+            !report.contains("some-other-linter"),
+            "a foreign hook is not ours to report: {report}"
+        );
         assert!(report.contains("PostToolUse"), "{report}");
     }
 
@@ -949,7 +1055,10 @@ mod tests {
         assert_eq!(chars[0] as u32, 0x26a1, "U+26A1 HIGH VOLTAGE SIGN");
         assert_eq!(chars[1], ' ', "exactly one space");
         assert_eq!(FALLBACK_LINE.chars().skip(2).collect::<String>(), "Claude");
-        assert!(!FALLBACK_LINE.ends_with('\n'), "the fallback is a line, not a line plus a newline");
+        assert!(
+            !FALLBACK_LINE.ends_with('\n'),
+            "the fallback is a line, not a line plus a newline"
+        );
     }
 
     #[test]
@@ -966,7 +1075,14 @@ mod tests {
         // Stubbed rather than live: `spend_report` fetches, and no unit test
         // may reach the spend endpoint.
         let out = doctor_report_with(&|_| "  stubbed\n".into());
-        for section in ["CONFIG LAYERS", "CLAUDE WIRING", "EFFECTIVE LAYOUT", "GIT", "SPEND", "SAMPLE RENDER"] {
+        for section in [
+            "CONFIG LAYERS",
+            "CLAUDE WIRING",
+            "EFFECTIVE LAYOUT",
+            "GIT",
+            "SPEND",
+            "SAMPLE RENDER",
+        ] {
             assert!(out.contains(section), "missing {section} in:\n{out}");
         }
     }

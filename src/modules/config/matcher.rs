@@ -22,7 +22,10 @@ impl Matcher {
         if !pattern.contains(METACHARACTERS) {
             return Ok(Self::Literals(pattern.split('|').map(str::to_lowercase).collect()));
         }
-        regex_lite::RegexBuilder::new(pattern).case_insensitive(true).build().map(Self::Regex)
+        regex_lite::RegexBuilder::new(pattern)
+            .case_insensitive(true)
+            .build()
+            .map(Self::Regex)
     }
 
     pub fn is_match(&self, haystack: &str) -> bool {
@@ -70,7 +73,10 @@ mod tests {
     #[test]
     fn a_pattern_with_syntax_falls_through_to_the_engine() {
         assert!(matches!(Matcher::compile(r"^work.*ree$"), Ok(Matcher::Regex(_))));
-        assert!(matches(r"^work.*ree$", "WORKTREE"), "the engine is case-insensitive too");
+        assert!(
+            matches(r"^work.*ree$", "WORKTREE"),
+            "the engine is case-insensitive too"
+        );
         assert!(!matches(r"^work.*ree$", "my-worktree-dir"));
         assert!(matches(r"tree\d+", "worktree42"));
     }

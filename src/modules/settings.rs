@@ -288,9 +288,10 @@ pub fn wire(settings: &Value) -> Result<Wiring, Refusal> {
     let mut out = root.clone();
     let mut changes = Vec::new();
 
-    for (key, desired) in
-        [(STATUS_LINE, desired_status_line()), (SUBAGENT_STATUS_LINE, desired_subagent_status_line())]
-    {
+    for (key, desired) in [
+        (STATUS_LINE, desired_status_line()),
+        (SUBAGENT_STATUS_LINE, desired_subagent_status_line()),
+    ] {
         let was = root.get(key);
         let ownership = ownership_of(was);
         let next = merged_over(was, ownership, desired);
@@ -307,7 +308,10 @@ pub fn wire(settings: &Value) -> Result<Wiring, Refusal> {
     out.insert(HOOKS.to_string(), Value::Object(hooks));
     changes.push(hook_change);
 
-    Ok(Wiring { settings: Value::Object(out), changes })
+    Ok(Wiring {
+        settings: Value::Object(out),
+        changes,
+    })
 }
 
 /// Merges our command into `hooks.PostToolUse`, leaving every other group,
@@ -403,7 +407,15 @@ fn wire_hook(root: &Map<String, Value>) -> Result<(Map<String, Value>, Change), 
     let changed = before.as_ref() != Some(&after);
     hooks.insert(POST_TOOL_USE.to_string(), after);
 
-    Ok((hooks, Change { key: HOOK_KEY, ownership: found, replaced: None, changed }))
+    Ok((
+        hooks,
+        Change {
+            key: HOOK_KEY,
+            ownership: found,
+            replaced: None,
+            changed,
+        },
+    ))
 }
 
 /// `desired` applied **over** what was already there, rather than in place of
@@ -452,7 +464,11 @@ mod tests {
     }
 
     fn change<'a>(wiring: &'a Wiring, key: &str) -> &'a Change {
-        wiring.changes.iter().find(|c| c.key == key).expect("every key is reported")
+        wiring
+            .changes
+            .iter()
+            .find(|c| c.key == key)
+            .expect("every key is reported")
     }
 
     #[test]
@@ -466,8 +482,14 @@ mod tests {
             out[STATUS_LINE],
             json!({ "type": "command", "command": "claude-status --statusline", "padding": 0, "refreshInterval": 4 }),
         );
-        assert_eq!(out[SUBAGENT_STATUS_LINE], json!({ "type": "command", "command": "claude-status --subagent" }));
-        assert!(out[SUBAGENT_STATUS_LINE].get("refreshInterval").is_none(), "the panel has no cadence to set");
+        assert_eq!(
+            out[SUBAGENT_STATUS_LINE],
+            json!({ "type": "command", "command": "claude-status --subagent" })
+        );
+        assert!(
+            out[SUBAGENT_STATUS_LINE].get("refreshInterval").is_none(),
+            "the panel has no cadence to set"
+        );
     }
 
     #[test]
@@ -476,7 +498,10 @@ mod tests {
         // path that `brew upgrade` deletes. See the module note.
         for key in [STATUS_LINE, SUBAGENT_STATUS_LINE] {
             let command = wired(json!({}))[key]["command"].as_str().unwrap().to_string();
-            assert!(command.starts_with("claude-status "), "{key} is not invoked by bare name: {command}");
+            assert!(
+                command.starts_with("claude-status "),
+                "{key} is not invoked by bare name: {command}"
+            );
             assert!(!command.contains('/'), "{key} carries a path: {command}");
         }
     }
@@ -488,28 +513,55 @@ mod tests {
 
         // A bare string is `foreign`: `.command` is not a string, and a string
         // is not a shape this tool has ever written.
-        assert_eq!(ownership_of(Some(&json!("claude-status --statusline"))), Ownership::Foreign);
+        assert_eq!(
+            ownership_of(Some(&json!("claude-status --statusline"))),
+            Ownership::Foreign
+        );
         assert_eq!(ownership_of(Some(&json!({ "command": 7 }))), Ownership::Foreign);
-        assert_eq!(ownership_of(Some(&json!({ "command": "starship prompt" }))), Ownership::Foreign);
+        assert_eq!(
+            ownership_of(Some(&json!({ "command": "starship prompt" }))),
+            Ownership::Foreign
+        );
 
-        assert_eq!(ownership_of(Some(&json!({ "command": "claude-status --statusline" }))), Ownership::Ours);
-        assert_eq!(ownership_of(Some(&json!({ "command": "/o/claude-status --subagent" }))), Ownership::Ours);
+        assert_eq!(
+            ownership_of(Some(&json!({ "command": "claude-status --statusline" }))),
+            Ownership::Ours
+        );
+        assert_eq!(
+            ownership_of(Some(&json!({ "command": "/o/claude-status --subagent" }))),
+            Ownership::Ours
+        );
         // A pre-flags install: ours, and unusable as it stands.
-        assert_eq!(ownership_of(Some(&json!({ "command": "/o/.claude/bin/claude-status" }))), Ownership::OursStale);
+        assert_eq!(
+            ownership_of(Some(&json!({ "command": "/o/.claude/bin/claude-status" }))),
+            Ownership::OursStale
+        );
     }
 
     #[test]
     fn the_legacy_node_caps_hook_is_recognised_as_ours() {
         // If it were not, a machine carrying it would end up with **both**
         // wired and the actuator would fire twice per tool call.
-        assert_eq!(hook_ownership_of(Some(&json!("node /h/.claude/hooks/context-caps.js"))), Ownership::OursStale);
-        assert_eq!(hook_ownership_of(Some(&json!("claude-status --caps-hook"))), Ownership::Ours);
-        assert_eq!(hook_ownership_of(Some(&json!("/usr/bin/some-other-linter --fix"))), Ownership::Foreign);
+        assert_eq!(
+            hook_ownership_of(Some(&json!("node /h/.claude/hooks/context-caps.js"))),
+            Ownership::OursStale
+        );
+        assert_eq!(
+            hook_ownership_of(Some(&json!("claude-status --caps-hook"))),
+            Ownership::Ours
+        );
+        assert_eq!(
+            hook_ownership_of(Some(&json!("/usr/bin/some-other-linter --fix"))),
+            Ownership::Foreign
+        );
         assert_eq!(hook_ownership_of(None), Ownership::Foreign);
         assert_eq!(hook_ownership_of(Some(&json!(7))), Ownership::Foreign);
         // The order in the TypeScript's `/claude-status.*--caps-hook/` is
         // load-bearing: the flag has to come *after* the name.
-        assert_eq!(hook_ownership_of(Some(&json!("--caps-hook claude-status"))), Ownership::Foreign);
+        assert_eq!(
+            hook_ownership_of(Some(&json!("--caps-hook claude-status"))),
+            Ownership::Foreign
+        );
     }
 
     #[test]
@@ -525,7 +577,11 @@ mod tests {
             assert_eq!(after[key], before[key], "{key} was altered");
         }
         let keys: Vec<&String> = after.as_object().unwrap().keys().collect();
-        assert_eq!(&keys[..3], &["model", "env", "permissions"], "the user's key order moved: {keys:?}");
+        assert_eq!(
+            &keys[..3],
+            &["model", "env", "permissions"],
+            "the user's key order moved: {keys:?}"
+        );
     }
 
     #[test]
@@ -538,10 +594,19 @@ mod tests {
 
         let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
         assert_eq!(groups[0]["matcher"], "Edit|Write", "their matcher was rewritten");
-        assert_eq!(groups[0]["hooks"], json!([{ "type": "command", "command": "/usr/bin/fmt" }]));
+        assert_eq!(
+            groups[0]["hooks"],
+            json!([{ "type": "command", "command": "/usr/bin/fmt" }])
+        );
         assert_eq!(groups.len(), 2, "ours was not appended as its own group: {groups:?}");
-        assert_eq!(groups[1], json!({ "hooks": [{ "type": "command", "command": "claude-status --caps-hook" }] }));
-        assert!(groups[1].get("matcher").is_none(), "the appended group must fire for every tool");
+        assert_eq!(
+            groups[1],
+            json!({ "hooks": [{ "type": "command", "command": "claude-status --caps-hook" }] })
+        );
+        assert!(
+            groups[1].get("matcher").is_none(),
+            "the appended group must fire for every tool"
+        );
     }
 
     #[test]
@@ -553,7 +618,11 @@ mod tests {
         }));
 
         let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
-        assert_eq!(groups.len(), 1, "the actuator would now fire twice per tool call: {groups:?}");
+        assert_eq!(
+            groups.len(),
+            1,
+            "the actuator would now fire twice per tool call: {groups:?}"
+        );
         assert_eq!(groups[0]["hooks"][0]["command"], "claude-status --caps-hook");
         assert_eq!(groups[0]["matcher"], "*", "their matcher was rewritten");
     }
@@ -587,7 +656,12 @@ mod tests {
             .flatten()
             .filter(|e| hook_ownership_of(e.get("command")) != Ownership::Foreign)
             .collect();
-        assert_eq!(ours.len(), 1, "the actuator would fire {} times per tool call: {groups:?}", ours.len());
+        assert_eq!(
+            ours.len(),
+            1,
+            "the actuator would fire {} times per tool call: {groups:?}",
+            ours.len()
+        );
         assert_eq!(ours[0]["command"], "claude-status --caps-hook");
 
         // In place: the surviving entry keeps its group, so the user's own
@@ -597,7 +671,11 @@ mod tests {
         // The second group held nothing but a duplicate of ours, so it goes
         // rather than being left behind as an empty `{"hooks": []}`.
         assert_eq!(groups.len(), 1, "an emptied group was left as litter: {groups:?}");
-        assert_eq!(change(&wiring, HOOK_KEY).ownership, Ownership::OursStale, "the stale form is the reported answer");
+        assert_eq!(
+            change(&wiring, HOOK_KEY).ownership,
+            Ownership::OursStale,
+            "the stale form is the reported answer"
+        );
     }
 
     /// **F1.** Substring matching is not an ownership test, and this is the one
@@ -613,7 +691,11 @@ mod tests {
             "starship prompt",
         ] {
             let value = json!({ "type": "command", "command": command });
-            assert_eq!(ownership_of(Some(&value)), Ownership::Foreign, "{command} was claimed as ours");
+            assert_eq!(
+                ownership_of(Some(&value)),
+                Ownership::Foreign,
+                "{command} was claimed as ours"
+            );
         }
 
         // Ours, however it is spelled — including a quoted path with a space.
@@ -623,7 +705,11 @@ mod tests {
             "\"/Users/a b/bin/claude-status\" --statusline",
         ] {
             let value = json!({ "type": "command", "command": command });
-            assert_eq!(ownership_of(Some(&value)), Ownership::Ours, "{command} was not recognised as ours");
+            assert_eq!(
+                ownership_of(Some(&value)),
+                Ownership::Ours,
+                "{command} was not recognised as ours"
+            );
         }
     }
 
@@ -658,7 +744,11 @@ mod tests {
         // And the consequence is what it is: ours is appended alongside.
         let after = wired(json!({ "hooks": { "PostToolUse": [{ "hooks": [renamed.clone()] }] } }));
         let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
-        assert_eq!(groups.len(), 2, "the accepted cost is a second group, not a replacement: {after}");
+        assert_eq!(
+            groups.len(),
+            2,
+            "the accepted cost is a second group, not a replacement: {after}"
+        );
         assert_eq!(groups[0]["hooks"][0], renamed, "and theirs is preserved verbatim");
     }
 
@@ -668,7 +758,11 @@ mod tests {
         assert_eq!(hook_ownership_of(Some(&theirs)), Ownership::Foreign);
 
         let ours = json!("node /Users/someone/.claude/hooks/context-caps.js");
-        assert_eq!(hook_ownership_of(Some(&ours)), Ownership::OursStale, "our own legacy hook went unrecognised");
+        assert_eq!(
+            hook_ownership_of(Some(&ours)),
+            Ownership::OursStale,
+            "our own legacy hook went unrecognised"
+        );
 
         // And it is preserved through a real merge, not merely classified.
         let after = wired(json!({ "hooks": { "PostToolUse": [{ "hooks": [theirs.clone()] }] } }));
@@ -706,7 +800,10 @@ mod tests {
     #[test]
     fn a_foreign_value_is_replaced_rather_than_merged_into() {
         let after = wired(json!({ "statusLine": { "type": "command", "command": "starship prompt", "theme": "x" } }));
-        assert!(after["statusLine"].get("theme").is_none(), "another tool's key was carried over: {after}");
+        assert!(
+            after["statusLine"].get("theme").is_none(),
+            "another tool's key was carried over: {after}"
+        );
     }
 
     #[test]
@@ -715,7 +812,10 @@ mod tests {
         let after = wired(json!({ "hooks": { "PostToolUse": [odd.clone()] } }));
 
         let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
-        assert_eq!(groups[0], odd, "a group this tool cannot read is not a group it may repair");
+        assert_eq!(
+            groups[0], odd,
+            "a group this tool cannot read is not a group it may repair"
+        );
         assert_eq!(groups.len(), 2, "and ours is appended alongside");
     }
 
@@ -729,8 +829,14 @@ mod tests {
             (json!("a string"), Refusal::NotAnObject),
             (json!({ "hooks": "PostToolUse" }), Refusal::HooksNotAnObject),
             (json!({ "hooks": [{ "PostToolUse": [] }] }), Refusal::HooksNotAnObject),
-            (json!({ "hooks": { "PostToolUse": {} } }), Refusal::PostToolUseNotAnArray),
-            (json!({ "hooks": { "PostToolUse": "all" } }), Refusal::PostToolUseNotAnArray),
+            (
+                json!({ "hooks": { "PostToolUse": {} } }),
+                Refusal::PostToolUseNotAnArray,
+            ),
+            (
+                json!({ "hooks": { "PostToolUse": "all" } }),
+                Refusal::PostToolUseNotAnArray,
+            ),
         ] {
             match wire(&settings) {
                 Err(actual) => assert_eq!(actual, expected, "for {settings}"),
@@ -743,7 +849,11 @@ mod tests {
     fn other_keys_under_hooks_are_untouched() {
         let after = wired(json!({ "hooks": { "PreToolUse": [{ "hooks": [] }], "Stop": "whatever" } }));
         assert_eq!(after["hooks"]["PreToolUse"], json!([{ "hooks": [] }]));
-        assert_eq!(after["hooks"]["Stop"], json!("whatever"), "an unreadable sibling event is still not ours");
+        assert_eq!(
+            after["hooks"]["Stop"],
+            json!("whatever"),
+            "an unreadable sibling event is still not ours"
+        );
     }
 
     /// **Criterion 3**, at the merge. A hook list that grows by one entry per
@@ -761,13 +871,20 @@ mod tests {
 
         assert_eq!(once, twice, "the second run changed the file");
         assert_eq!(twice, thrice, "the third run changed the file");
-        assert_eq!(once["hooks"]["PostToolUse"].as_array().unwrap().len(), 2, "the hook list grew");
+        assert_eq!(
+            once["hooks"]["PostToolUse"].as_array().unwrap().len(),
+            2,
+            "the hook list grew"
+        );
 
         // And the second run knows it has nothing to do, so nothing is written
         // at all — which is what keeps a file this tool does not own from being
         // reformatted on every invocation.
         assert!(wire(&start).unwrap().changed());
-        assert!(!wire(&once).unwrap().changed(), "an already-wired file must be left alone");
+        assert!(
+            !wire(&once).unwrap().changed(),
+            "an already-wired file must be left alone"
+        );
     }
 
     #[test]
@@ -797,13 +914,19 @@ mod tests {
     /// previous install.
     #[test]
     fn a_stale_value_of_ours_is_rewritten_without_being_quoted_back() {
-        let wiring = wire(&json!({ "statusLine": { "type": "command", "command": "/h/.claude/bin/claude-status" } }))
-            .unwrap();
+        let wiring =
+            wire(&json!({ "statusLine": { "type": "command", "command": "/h/.claude/bin/claude-status" } })).unwrap();
 
         let status = change(&wiring, STATUS_LINE);
         assert_eq!(status.ownership, Ownership::OursStale);
-        assert!(status.changed, "a flagless command renders the missing-flag line, so it cannot be left");
-        assert_eq!(status.replaced, None, "there is nobody to warn: this is our own last install");
+        assert!(
+            status.changed,
+            "a flagless command renders the missing-flag line, so it cannot be left"
+        );
+        assert_eq!(
+            status.replaced, None,
+            "there is nobody to warn: this is our own last install"
+        );
     }
 
     #[test]

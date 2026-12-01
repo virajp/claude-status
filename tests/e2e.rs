@@ -139,7 +139,11 @@ fn the_fixture_renders_a_bar_on_stdout_and_nothing_on_stderr() {
     let repo = fake_repo("{}");
     let in_repo = FIXTURE.replace("/tmp/demo", repo.path().to_str().unwrap());
     let named = stdout(&run(&home, &["--statusline"], &in_repo, &[]));
-    assert!(named.contains("e2e-fixture"), "the seeded config layer applied: {}", named.escape_debug());
+    assert!(
+        named.contains("e2e-fixture"),
+        "the seeded config layer applied: {}",
+        named.escape_debug()
+    );
     assert!(bar.contains('\u{1b}'), "the bar carries ANSI colour");
     assert!(!bar.ends_with('\n'), "no trailing newline");
     assert_eq!(stderr(&out), "", "a clean render says nothing");
@@ -163,8 +167,16 @@ fn the_reference_payload_without_its_flag_is_the_missing_flag_error_and_not_a_ba
 
     let stdout = stdout(&out);
     assert!(stdout.contains(MISSING_FLAG_LINE), "got: {}", stdout.escape_debug());
-    assert!(!stdout.contains("Opus 4.8"), "a bar was rendered without the flag: {}", stdout.escape_debug());
-    assert_eq!(stdout.lines().count(), 1, "one line fits the bar; twenty lines of usage do not");
+    assert!(
+        !stdout.contains("Opus 4.8"),
+        "a bar was rendered without the flag: {}",
+        stdout.escape_debug()
+    );
+    assert_eq!(
+        stdout.lines().count(),
+        1,
+        "one line fits the bar; twenty lines of usage do not"
+    );
 }
 
 /// Every reference payload has a documented invocation.
@@ -188,10 +200,17 @@ fn every_reference_payload_is_named_in_the_fixture_readme() {
 
     // A scan of nothing passes, so say what the floor is. Two payloads today:
     // the main bar and the subagent panel.
-    assert!(payloads.len() >= 2, "only {} payload(s) found — the scan would be vacuous", payloads.len());
+    assert!(
+        payloads.len() >= 2,
+        "only {} payload(s) found — the scan would be vacuous",
+        payloads.len()
+    );
 
     let undocumented: Vec<&String> = payloads.iter().filter(|name| !readme.contains(name.as_str())).collect();
-    assert!(undocumented.is_empty(), "payloads with no row in tests/fixtures/README.md: {undocumented:?}");
+    assert!(
+        undocumented.is_empty(),
+        "payloads with no row in tests/fixtures/README.md: {undocumented:?}"
+    );
 }
 
 /// The reference subagent payload, read from the file for the same reason.
@@ -247,8 +266,16 @@ fn a_generic_type_appears_as_a_glyph_and_never_as_text() {
     let payload = r#"{"tasks":[{"id":1,"type":"local_agent","status":"running"}]}"#;
     let panel = stdout(&run(&home, &["--subagent"], payload, &[]));
 
-    assert!(!panel.contains("local_agent"), "the raw type leaked: {}", panel.escape_debug());
-    assert!(panel.contains('\u{f109}'), "the local_agent glyph is there: {}", panel.escape_debug());
+    assert!(
+        !panel.contains("local_agent"),
+        "the raw type leaked: {}",
+        panel.escape_debug()
+    );
+    assert!(
+        panel.contains('\u{f109}'),
+        "the local_agent glyph is there: {}",
+        panel.escape_debug()
+    );
 }
 
 #[test]
@@ -260,15 +287,31 @@ fn a_subagent_render_writes_no_usage_mirror_and_leaves_the_spend_cache_alone() {
     let before = std::fs::read(&cache).unwrap();
 
     let payload = r#"{"session_id":"abc123","tasks":[{"id":1,"status":"running"}]}"#;
-    let out = run(&home, &["--subagent"], payload, &[("AI_PLUGINS_USAGE_DIR", usage_dir.to_str().unwrap())]);
+    let out = run(
+        &home,
+        &["--subagent"],
+        payload,
+        &[("AI_PLUGINS_USAGE_DIR", usage_dir.to_str().unwrap())],
+    );
 
     assert!(out.status.success());
-    assert_eq!(std::fs::read_dir(&usage_dir).unwrap().count(), 0, "the mirror is the main bar's job");
-    assert_eq!(std::fs::read(&cache).unwrap(), before, "the panel never writes the spend cache");
+    assert_eq!(
+        std::fs::read_dir(&usage_dir).unwrap().count(),
+        0,
+        "the mirror is the main bar's job"
+    );
+    assert_eq!(
+        std::fs::read(&cache).unwrap(),
+        before,
+        "the panel never writes the spend cache"
+    );
     // The structural guarantee is stronger than this assertion can be: the
     // panel's pipeline never calls the spend resolver at all, so there is no
     // gate to pass and no child to spawn.
-    assert!(!panel_mentions_spend(&stdout(&out)), "the panel renders no spend segment");
+    assert!(
+        !panel_mentions_spend(&stdout(&out)),
+        "the panel renders no spend segment"
+    );
 }
 
 fn panel_mentions_spend(panel: &str) -> bool {
@@ -284,7 +327,11 @@ fn rl7dm_renders_the_cached_model_windows_on_a_max_seat_and_omits_without_any() 
     let payload = r#"{"session_id":"abc123","model":{"display_name":"Opus"}}"#;
 
     let bare = stdout(&run(&home, &["--statusline"], payload, &[]));
-    assert!(!bare.contains("Fable"), "no model window, no segment: {}", bare.escape_debug());
+    assert!(
+        !bare.contains("Fable"),
+        "no model window, no segment: {}",
+        bare.escape_debug()
+    );
 
     std::fs::write(
         &cache,
@@ -329,7 +376,12 @@ fn the_more_severe_of_two_breaches_is_the_one_reported() {
     let usage = home.path().join("usage");
     seed_mirror(&usage, "s1", r#"{"ctxPct":99,"sevenDayPct":99}"#);
 
-    let panel = stdout(&caps_run(&home, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR"));
+    let panel = stdout(&caps_run(
+        &home,
+        &usage,
+        r#"{"session_id":"s1"}"#,
+        "CLAUDE_STATUS_USAGE_DIR",
+    ));
     assert!(panel.contains("7-DAY"), "{panel}");
     assert!(!panel.contains("CONTEXT CAP"), "the lesser breach is not mentioned");
 }
@@ -379,27 +431,49 @@ fn a_corrupt_state_file_is_treated_as_no_previous_breach() {
     seed_mirror(&usage, "s1", r#"{"ctxPct":70}"#);
     std::fs::write(usage.join("s1.state.json"), "{not json").unwrap();
 
-    let out = stdout(&caps_run(&home, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR"));
-    assert!(out.contains("CONTEXT CAP"), "a corrupt state file must not suppress the cap");
+    let out = stdout(&caps_run(
+        &home,
+        &usage,
+        r#"{"session_id":"s1"}"#,
+        "CLAUDE_STATUS_USAGE_DIR",
+    ));
+    assert!(
+        out.contains("CONTEXT CAP"),
+        "a corrupt state file must not suppress the cap"
+    );
 }
 
 #[test]
 fn a_user_config_may_raise_a_cap_as_well_as_lower_it() {
     // The tighten-only rule is gone: caps are ordinary config now, so the user
     // layer may move a cap in either direction.
-    let raised = Home::new(r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 90 } }"#);
+    let raised = Home::new(
+        r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 90 } }"#,
+    );
     let usage = raised.path().join("usage");
     seed_mirror(&usage, "s1", r#"{"ctxPct":70}"#);
     assert_eq!(
-        stdout(&caps_run(&raised, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR")),
+        stdout(&caps_run(
+            &raised,
+            &usage,
+            r#"{"session_id":"s1"}"#,
+            "CLAUDE_STATUS_USAGE_DIR"
+        )),
         "",
         "70% is under a raised cap of 90, so nothing fires",
     );
 
-    let lowered = Home::new(r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 50 } }"#);
+    let lowered = Home::new(
+        r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 50 } }"#,
+    );
     let usage = lowered.path().join("usage");
     seed_mirror(&usage, "s1", r#"{"ctxPct":55}"#);
-    let out = stdout(&caps_run(&lowered, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR"));
+    let out = stdout(&caps_run(
+        &lowered,
+        &usage,
+        r#"{"session_id":"s1"}"#,
+        "CLAUDE_STATUS_USAGE_DIR",
+    ));
     assert!(out.contains("cap 50%"), "the user cap applied: {out}");
 }
 
@@ -416,14 +490,20 @@ fn a_user_config_may_raise_a_cap_as_well_as_lower_it() {
 /// not decide on the user's behalf.
 #[test]
 fn a_repo_config_can_no_longer_override_a_user_cap() {
-    let home = Home::new(r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 50 } }"#);
+    let home = Home::new(
+        r#"{ "projectName": "e2e", "spend": { "refreshMinutes": 0, "show": "never" }, "caps": { "context": 50 } }"#,
+    );
     let usage = home.path().join("usage");
     seed_mirror(&usage, "s1", r#"{"ctxPct":70}"#);
 
     // A repo, which git has to recognise for layer 3 to be read at all.
     let repo = home.path().join("repo");
     std::fs::create_dir_all(repo.join(".config")).unwrap();
-    std::process::Command::new("git").args(["init", "-q"]).current_dir(&repo).status().unwrap();
+    std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .status()
+        .unwrap();
     let stdin = format!(r#"{{"session_id":"s1","cwd":"{}"}}"#, repo.display());
 
     // The user cap of 50 is what fires before the repo says anything.
@@ -433,9 +513,16 @@ fn a_repo_config_can_no_longer_override_a_user_cap() {
     // The repo tries to raise it to 90. It used to win outright; it is not
     // merged at all now, so the user's 50 still fires on the same 70%.
     std::fs::remove_file(usage.join("s1.state.json")).unwrap();
-    std::fs::write(repo.join(".config").join("claude-status.json"), r#"{"caps":{"context":90}}"#).unwrap();
+    std::fs::write(
+        repo.join(".config").join("claude-status.json"),
+        r#"{"caps":{"context":90}}"#,
+    )
+    .unwrap();
     let after = stdout(&caps_run(&home, &usage, &stdin, "CLAUDE_STATUS_USAGE_DIR"));
-    assert!(after.contains("cap 50%"), "the repo raised a cap it may no longer touch: {after}");
+    assert!(
+        after.contains("cap 50%"),
+        "the repo raised a cap it may no longer touch: {after}"
+    );
 }
 
 /// Criterion 5, whole: the name applies, the other key does not, and `--doctor`
@@ -454,10 +541,25 @@ fn a_repo_config_sets_the_project_name_and_nothing_else() {
     })
     .to_string();
 
-    let bar = stdout(&run_in(&["--statusline"], &payload, Some(home.path()), Some(repo.path()), &[]));
-    assert!(bar.contains("from-the-repo"), "the one key it may set did not apply: {}", bar.escape_debug());
+    let bar = stdout(&run_in(
+        &["--statusline"],
+        &payload,
+        Some(home.path()),
+        Some(repo.path()),
+        &[],
+    ));
+    assert!(
+        bar.contains("from-the-repo"),
+        "the one key it may set did not apply: {}",
+        bar.escape_debug()
+    );
     let cells = bar.chars().filter(|c| *c == '\u{25b0}' || *c == '\u{25b1}').count();
-    assert_eq!(cells, 10, "the repo widened the gauge it may not touch: {}", bar.escape_debug());
+    assert_eq!(
+        cells,
+        10,
+        "the repo widened the gauge it may not touch: {}",
+        bar.escape_debug()
+    );
 
     // And the user is told, because `--doctor` is the only place they can find
     // out why the file they wrote is doing nothing.
@@ -467,8 +569,14 @@ fn a_repo_config_sets_the_project_name_and_nothing_else() {
         .find(|l| l.trim_start().starts_with("ignored"))
         .unwrap_or_else(|| panic!("--doctor never named the ignored key:\n{report}"));
     assert!(line.contains("gauge"), "{line:?}");
-    assert!(line.contains("projectName"), "it says what the file IS allowed to set: {line:?}");
-    assert!(!line.contains("$schema"), "a `$schema` pointer is not an ignored setting: {line:?}");
+    assert!(
+        line.contains("projectName"),
+        "it says what the file IS allowed to set: {line:?}"
+    );
+    assert!(
+        !line.contains("$schema"),
+        "a `$schema` pointer is not an ignored setting: {line:?}"
+    );
 }
 
 /// A repo config carrying only what it may set says nothing extra — otherwise
@@ -479,8 +587,14 @@ fn a_well_formed_repo_config_is_reported_as_ignoring_nothing() {
     let repo = fake_repo(r#"{ "$schema": "https://example.invalid/s.json", "projectName": "tidy" }"#);
 
     let report = stdout(&run_in(&["--doctor"], "", Some(home.path()), Some(repo.path()), &[]));
-    assert!(report.contains("repo     loaded"), "the repo layer never loaded:\n{report}");
-    assert!(!report.contains("ignored"), "a tidy repo config was reported as dropping something:\n{report}");
+    assert!(
+        report.contains("repo     loaded"),
+        "the repo layer never loaded:\n{report}"
+    );
+    assert!(
+        !report.contains("ignored"),
+        "a tidy repo config was reported as dropping something:\n{report}"
+    );
 }
 
 #[test]
@@ -492,8 +606,16 @@ fn a_vwf_yaml_cap_block_is_no_longer_read() {
 
     let repo = home.path().join("repo");
     std::fs::create_dir_all(repo.join(".config")).unwrap();
-    std::process::Command::new("git").args(["init", "-q"]).current_dir(&repo).status().unwrap();
-    std::fs::write(repo.join(".config").join("vwf.yaml"), "pipeline:\n  execute_caps:\n    context: 50\n").unwrap();
+    std::process::Command::new("git")
+        .args(["init", "-q"])
+        .current_dir(&repo)
+        .status()
+        .unwrap();
+    std::fs::write(
+        repo.join(".config").join("vwf.yaml"),
+        "pipeline:\n  execute_caps:\n    context: 50\n",
+    )
+    .unwrap();
 
     let stdin = format!(r#"{{"session_id":"s1","cwd":"{}"}}"#, repo.display());
     assert_eq!(
@@ -516,7 +638,11 @@ fn a_bad_key_elsewhere_in_the_config_cannot_move_a_cap() {
 
     let out = caps_run(&home, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR");
     assert!(out.status.success());
-    assert_eq!(stdout(&out), "", "70% is under the configured cap of 80, so the hook stays silent");
+    assert_eq!(
+        stdout(&out),
+        "",
+        "70% is under the configured cap of 80, so the hook stays silent"
+    );
 
     // And the cap it is honouring really is the configured one, not the shipped
     // 65 that a discarded config would have handed back.
@@ -539,23 +665,50 @@ fn the_caps_hook_is_completely_silent_when_it_has_nothing_to_read() {
     assert!(bare.status.success());
 
     // A usage dir but no session id.
-    assert_eq!(stdout(&caps_run(&home, &usage, "{}", "CLAUDE_STATUS_USAGE_DIR")), "", "no session_id");
+    assert_eq!(
+        stdout(&caps_run(&home, &usage, "{}", "CLAUDE_STATUS_USAGE_DIR")),
+        "",
+        "no session_id"
+    );
 
     // A session with no mirror written yet — the bar has not rendered.
-    assert_eq!(stdout(&caps_run(&home, &usage, r#"{"session_id":"unseen"}"#, "CLAUDE_STATUS_USAGE_DIR")), "");
+    assert_eq!(
+        stdout(&caps_run(
+            &home,
+            &usage,
+            r#"{"session_id":"unseen"}"#,
+            "CLAUDE_STATUS_USAGE_DIR"
+        )),
+        ""
+    );
 
     // Unparseable stdin.
-    assert_eq!(stdout(&caps_run(&home, &usage, "not json", "CLAUDE_STATUS_USAGE_DIR")), "");
+    assert_eq!(
+        stdout(&caps_run(&home, &usage, "not json", "CLAUDE_STATUS_USAGE_DIR")),
+        ""
+    );
 }
 
 #[test]
 fn an_iso_reset_timestamp_degrades_to_soon_rather_than_parsing() {
     let home = Home::new(&safe_config());
     let usage = home.path().join("usage");
-    seed_mirror(&usage, "s1", r#"{"sevenDayPct":99,"sevenDayResetsAt":"2026-08-21T00:00:00Z"}"#);
+    seed_mirror(
+        &usage,
+        "s1",
+        r#"{"sevenDayPct":99,"sevenDayResetsAt":"2026-08-21T00:00:00Z"}"#,
+    );
 
-    let out = stdout(&caps_run(&home, &usage, r#"{"session_id":"s1"}"#, "CLAUDE_STATUS_USAGE_DIR"));
-    assert!(out.contains("resets in soon"), "matches the JS numeric-only coercion: {out}");
+    let out = stdout(&caps_run(
+        &home,
+        &usage,
+        r#"{"session_id":"s1"}"#,
+        "CLAUDE_STATUS_USAGE_DIR",
+    ));
+    assert!(
+        out.contains("resets in soon"),
+        "matches the JS numeric-only coercion: {out}"
+    );
 }
 
 #[test]
@@ -566,16 +719,29 @@ fn the_usage_dir_variable_migrates_without_breaking_the_old_name() {
 
     // The legacy name alone still works — a machine still running the JS hook
     // exports only this one.
-    let legacy = stdout(&caps_run(&home, &usage, r#"{"session_id":"s1"}"#, "AI_PLUGINS_USAGE_DIR"));
-    assert!(legacy.contains("CONTEXT CAP"), "the old name is still honoured: {legacy}");
+    let legacy = stdout(&caps_run(
+        &home,
+        &usage,
+        r#"{"session_id":"s1"}"#,
+        "AI_PLUGINS_USAGE_DIR",
+    ));
+    assert!(
+        legacy.contains("CONTEXT CAP"),
+        "the old name is still honoured: {legacy}"
+    );
 
     // With both set, the new name wins.
     let other = home.path().join("elsewhere");
     seed_mirror(&other, "s2", r#"{"sevenDayPct":99}"#);
-    let out = run(&home, &["--caps-hook"], r#"{"session_id":"s2"}"#, &[
-        ("CLAUDE_STATUS_USAGE_DIR", other.to_str().unwrap()),
-        ("AI_PLUGINS_USAGE_DIR", usage.to_str().unwrap()),
-    ]);
+    let out = run(
+        &home,
+        &["--caps-hook"],
+        r#"{"session_id":"s2"}"#,
+        &[
+            ("CLAUDE_STATUS_USAGE_DIR", other.to_str().unwrap()),
+            ("AI_PLUGINS_USAGE_DIR", usage.to_str().unwrap()),
+        ],
+    );
     assert!(stdout(&out).contains("7-DAY"), "the new name won: {}", stdout(&out));
 }
 
@@ -633,7 +799,12 @@ fn configure_sets_the_three_keys_and_preserves_everything_else() {
     ));
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
-    assert!(out.status.success(), "exit code {:?}, stderr: {}", out.status.code(), stderr(&out));
+    assert!(
+        out.status.success(),
+        "exit code {:?}, stderr: {}",
+        out.status.code(),
+        stderr(&out)
+    );
 
     let after = settings_of(&home);
     assert_eq!(after["statusLine"]["command"], "claude-status --statusline");
@@ -645,7 +816,10 @@ fn configure_sets_the_three_keys_and_preserves_everything_else() {
 
     let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
     assert_eq!(groups[0]["matcher"], "Edit|Write", "their matcher was rewritten");
-    assert_eq!(groups[0]["hooks"][0]["command"], "/usr/bin/fmt", "their hook was replaced");
+    assert_eq!(
+        groups[0]["hooks"][0]["command"], "/usr/bin/fmt",
+        "their hook was replaced"
+    );
     assert_eq!(groups[1]["hooks"][0]["command"], "claude-status --caps-hook");
 }
 
@@ -665,7 +839,11 @@ fn configure_is_idempotent_over_three_runs() {
 
     assert_eq!(bytes[0], bytes[1], "the second run changed the file");
     assert_eq!(bytes[1], bytes[2], "the third run changed the file");
-    assert_eq!(settings_of(&home)["hooks"]["PostToolUse"].as_array().unwrap().len(), 1, "the hook list grew");
+    assert_eq!(
+        settings_of(&home)["hooks"]["PostToolUse"].as_array().unwrap().len(),
+        1,
+        "the hook list grew"
+    );
 }
 
 /// **An already-wired file is not rewritten — it is not opened for writing at
@@ -709,7 +887,11 @@ fn an_already_wired_file_is_left_byte_identical_and_says_so() {
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
-    assert_eq!(snapshot(home.path()), before, "a run with nothing to do still wrote something");
+    assert_eq!(
+        snapshot(home.path()),
+        before,
+        "a run with nothing to do still wrote something"
+    );
     assert_eq!(
         std::fs::read_to_string(home.path().join(".claude").join("settings.json")).unwrap(),
         body,
@@ -730,14 +912,24 @@ fn configure_replaces_a_foreign_status_line_and_says_what_it_replaced() {
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
     assert!(out.status.success());
-    assert_eq!(settings_of(&home)["statusLine"]["command"], "claude-status --statusline");
+    assert_eq!(
+        settings_of(&home)["statusLine"]["command"],
+        "claude-status --statusline"
+    );
 
     // The value came out of the user's file, so it is quoted back on stderr —
     // the one stream this binary sends untrusted content to, and every write
     // to it goes through the `_shared::diag` chokepoint.
     let said = stderr(&out);
-    assert!(said.contains("starship prompt --right"), "the user was not told what they lost: {said}");
-    assert!(stdout(&out).contains("REPLACED"), "and the report marks the key: {}", stdout(&out));
+    assert!(
+        said.contains("starship prompt --right"),
+        "the user was not told what they lost: {said}"
+    );
+    assert!(
+        stdout(&out).contains("REPLACED"),
+        "and the report marks the key: {}",
+        stdout(&out)
+    );
 }
 
 /// A previous install of ours is rewritten **quietly**. The tempting rule —
@@ -751,8 +943,16 @@ fn configure_rewrites_a_stale_command_of_ours_without_a_warning() {
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
     assert!(out.status.success());
-    assert_eq!(settings_of(&home)["statusLine"]["command"], "claude-status --statusline");
-    assert_eq!(stderr(&out), "", "a previous install of ours is not a warning: {}", stderr(&out));
+    assert_eq!(
+        settings_of(&home)["statusLine"]["command"],
+        "claude-status --statusline"
+    );
+    assert_eq!(
+        stderr(&out),
+        "",
+        "a previous install of ours is not a warning: {}",
+        stderr(&out)
+    );
 }
 
 /// **Criterion 5.** A dry run prints a plan marked as a plan, and touches
@@ -765,7 +965,11 @@ fn configure_dry_run_prints_and_writes_nothing() {
 
     let out = run_in(&["--configure", "--dry-run"], "", Some(home.path()), None, &[]);
     assert!(out.status.success());
-    assert!(stdout(&out).contains("would write"), "a dry run must be distinguishable: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("would write"),
+        "a dry run must be distinguishable: {}",
+        stdout(&out)
+    );
     assert_eq!(snapshot(home.path()), before, "a dry run wrote to disk");
 }
 
@@ -797,11 +1001,19 @@ fn debug_is_a_modifier_on_configure_and_never_changes_its_stdout() {
         // tilde-rendered, so two different homes produce the same bytes and any
         // difference is `--doctor`'s doing.
         assert_eq!(plain.stdout, debug.stdout, "--doctor changed stdout for {settings:?}");
-        assert_eq!(plain.status.code(), debug.status.code(), "--doctor changed the exit code for {settings:?}");
+        assert_eq!(
+            plain.status.code(),
+            debug.status.code(),
+            "--doctor changed the exit code for {settings:?}"
+        );
         // And the file each one produced is the same too: a modifier that
         // changed what was *written* while leaving stdout alone would satisfy
         // the assertion above and still be a bug.
-        assert_eq!(snapshot(plain_home.path()), snapshot(debug_home.path()), "--doctor changed what was written");
+        assert_eq!(
+            snapshot(plain_home.path()),
+            snapshot(debug_home.path()),
+            "--doctor changed what was written"
+        );
     }
 }
 
@@ -822,7 +1034,11 @@ fn configure_refuses_an_unrecognised_argument_rather_than_writing_anyway() {
         let out = run_in(&["--configure", typo], "", Some(home.path()), None, &[]);
         assert_eq!(out.status.code(), Some(1), "{typo} was accepted");
         assert_eq!(snapshot(home.path()), before, "{typo} performed a real write");
-        assert!(stderr(&out).contains(typo), "the refusal must name what it did not understand: {}", stderr(&out));
+        assert!(
+            stderr(&out).contains(typo),
+            "the refusal must name what it did not understand: {}",
+            stderr(&out)
+        );
         assert!(stderr(&out).contains("--help"), "and where to look: {}", stderr(&out));
     }
 }
@@ -837,7 +1053,11 @@ fn a_render_surface_still_ignores_an_unrecognised_argument() {
     let out = run(&home, &["--statusline", "--dry-runn"], FIXTURE, &[]);
 
     assert!(out.status.success(), "a typo cost the user their bar");
-    assert!(stdout(&out).contains("Opus 4.8"), "got: {}", stdout(&out).escape_debug());
+    assert!(
+        stdout(&out).contains("Opus 4.8"),
+        "got: {}",
+        stdout(&out).escape_debug()
+    );
 }
 
 /// **The `ours-stale` path, end to end** — the case the four-state ownership
@@ -862,10 +1082,19 @@ fn a_legacy_node_caps_hook_is_replaced_rather_than_joined() {
     assert!(out.status.success());
 
     let groups = settings_of(&home)["hooks"]["PostToolUse"].as_array().unwrap().clone();
-    assert_eq!(groups.len(), 1, "the actuator would now fire twice per tool call: {groups:?}");
+    assert_eq!(
+        groups.len(),
+        1,
+        "the actuator would now fire twice per tool call: {groups:?}"
+    );
     assert_eq!(groups[0]["hooks"][0]["command"], "claude-status --caps-hook");
     assert_eq!(groups[0]["matcher"], "*", "their matcher was rewritten");
-    assert_eq!(stderr(&out), "", "a previous install of ours is rewritten quietly: {}", stderr(&out));
+    assert_eq!(
+        stderr(&out),
+        "",
+        "a previous install of ours is rewritten quietly: {}",
+        stderr(&out)
+    );
 }
 
 /// **The most dangerous behaviour in the TypeScript this replaces.**
@@ -883,15 +1112,31 @@ fn a_malformed_settings_file_is_refused_with_a_non_zero_exit_and_nothing_written
     let before = snapshot(home.path());
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
-    assert_eq!(out.status.code(), Some(1), "a file this tool cannot read must not be one it writes");
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "a file this tool cannot read must not be one it writes"
+    );
     assert_eq!(stdout(&out), "", "and it must not report work it did not do");
-    assert!(stderr(&out).contains("settings.json"), "the refusal names the file: {}", stderr(&out));
-    assert_eq!(snapshot(home.path()), before, "the refusal still changed something on disk");
+    assert!(
+        stderr(&out).contains("settings.json"),
+        "the refusal names the file: {}",
+        stderr(&out)
+    );
+    assert_eq!(
+        snapshot(home.path()),
+        before,
+        "the refusal still changed something on disk"
+    );
 }
 
 #[test]
 fn a_settings_shape_the_merge_cannot_read_is_refused_rather_than_overwritten() {
-    for body in [r#"[1,2,3]"#, r#"{ "hooks": "all" }"#, r#"{ "hooks": { "PostToolUse": {} } }"#] {
+    for body in [
+        r#"[1,2,3]"#,
+        r#"{ "hooks": "all" }"#,
+        r#"{ "hooks": { "PostToolUse": {} } }"#,
+    ] {
         let home = configure_home(Some(body));
         let before = snapshot(home.path());
 
@@ -924,7 +1169,10 @@ fn configuring_inside_a_repo_does_not_pin_that_repos_name_into_the_global_config
         !seeded.contains("the-repo-i-happened-to-be-in"),
         "a repo's name was written into the user's global config: {seeded}",
     );
-    assert!(!seeded.contains("projectName"), "the global config must carry no project name at all: {seeded}");
+    assert!(
+        !seeded.contains("projectName"),
+        "the global config must carry no project name at all: {seeded}"
+    );
 }
 
 /// A `~/.claude/settings.json` symlinked into a dotfiles repo is **followed**,
@@ -948,11 +1196,21 @@ fn a_symlinked_settings_file_is_written_through_rather_than_replaced() {
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
     assert!(out.status.success(), "stderr: {}", stderr(&out));
 
-    assert!(link.symlink_metadata().unwrap().is_symlink(), "the symlink was replaced by a regular file");
+    assert!(
+        link.symlink_metadata().unwrap().is_symlink(),
+        "the symlink was replaced by a regular file"
+    );
     let written: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(&real).unwrap()).unwrap();
-    assert_eq!(written["statusLine"]["command"], "claude-status --statusline", "the real file was not written");
+    assert_eq!(
+        written["statusLine"]["command"], "claude-status --statusline",
+        "the real file was not written"
+    );
     assert_eq!(written["model"], "opus");
-    assert!(stdout(&out).contains("symlink"), "the user is told which file changed: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("symlink"),
+        "the user is told which file changed: {}",
+        stdout(&out)
+    );
 }
 
 /// **A known limitation, pinned so it cannot be traded away by accident.**
@@ -1015,9 +1273,19 @@ fn a_similarly_named_tools_status_line_is_replaced_only_with_a_warning() {
         let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
         assert!(out.status.success(), "stderr: {}", stderr(&out));
 
-        assert!(stderr(&out).contains(command), "{command:?} was destroyed silently: {:?}", stderr(&out));
-        assert!(stdout(&out).contains("REPLACED"), "{command:?} was not reported as a replacement");
-        assert_eq!(settings_of(&home)["statusLine"]["command"], "claude-status --statusline");
+        assert!(
+            stderr(&out).contains(command),
+            "{command:?} was destroyed silently: {:?}",
+            stderr(&out)
+        );
+        assert!(
+            stdout(&out).contains("REPLACED"),
+            "{command:?} was not reported as a replacement"
+        );
+        assert_eq!(
+            settings_of(&home)["statusLine"]["command"],
+            "claude-status --statusline"
+        );
     }
 }
 
@@ -1045,8 +1313,14 @@ fn another_projects_context_caps_hook_is_not_deleted() {
         .flatten()
         .filter_map(|e| e["command"].as_str().map(str::to_string))
         .collect();
-    assert!(commands.iter().any(|c| c == theirs), "another project's hook was deleted: {commands:?}");
-    assert!(commands.iter().any(|c| c == "claude-status --caps-hook"), "and ours was not added: {commands:?}");
+    assert!(
+        commands.iter().any(|c| c == theirs),
+        "another project's hook was deleted: {commands:?}"
+    );
+    assert!(
+        commands.iter().any(|c| c == "claude-status --caps-hook"),
+        "and ours was not added: {commands:?}"
+    );
 }
 
 /// **F3, by the reviewer's own probe.** `PostToolUse` is iterated, so two
@@ -1067,7 +1341,11 @@ fn only_one_caps_hook_entry_survives_however_many_were_there() {
         .to_string(),
     ));
 
-    assert!(run_in(&["--configure"], "", Some(home.path()), None, &[]).status.success());
+    assert!(
+        run_in(&["--configure"], "", Some(home.path()), None, &[])
+            .status
+            .success()
+    );
 
     let groups = settings_of(&home)["hooks"]["PostToolUse"].as_array().unwrap().clone();
     let ours: Vec<&str> = groups
@@ -1077,7 +1355,12 @@ fn only_one_caps_hook_entry_survives_however_many_were_there() {
         .filter_map(|e| e["command"].as_str())
         .filter(|c| c.contains("caps-hook") || c.contains("context-caps"))
         .collect();
-    assert_eq!(ours.len(), 1, "the actuator would fire {} times per tool call: {ours:?}", ours.len());
+    assert_eq!(
+        ours.len(),
+        1,
+        "the actuator would fire {} times per tool call: {ours:?}",
+        ours.len()
+    );
     assert_eq!(ours[0], "claude-status --caps-hook");
 }
 
@@ -1093,12 +1376,26 @@ fn a_symlink_with_a_missing_target_is_refused_rather_than_destroyed() {
     std::os::unix::fs::symlink("/nonexistent/dotfiles/settings.json", &link).unwrap();
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
-    assert_eq!(out.status.code(), Some(1), "a dangling symlink was treated as an absent file");
-    assert!(stderr(&out).contains("target is missing"), "the reason must be nameable: {}", stderr(&out));
+    assert_eq!(
+        out.status.code(),
+        Some(1),
+        "a dangling symlink was treated as an absent file"
+    );
+    assert!(
+        stderr(&out).contains("target is missing"),
+        "the reason must be nameable: {}",
+        stderr(&out)
+    );
 
     let after = link.symlink_metadata().unwrap();
-    assert!(after.file_type().is_symlink(), "the symlink was replaced by a regular file");
-    assert_eq!(std::fs::read_link(&link).unwrap(), Path::new("/nonexistent/dotfiles/settings.json"));
+    assert!(
+        after.file_type().is_symlink(),
+        "the symlink was replaced by a regular file"
+    );
+    assert_eq!(
+        std::fs::read_link(&link).unwrap(),
+        Path::new("/nonexistent/dotfiles/settings.json")
+    );
 }
 
 /// **Step 3's rule applied to the one consequence a user cannot discover.**
@@ -1127,10 +1424,20 @@ fn a_write_that_breaks_a_hard_link_says_so_and_only_then() {
     let out = run_in(&["--configure"], "", Some(linked.path()), None, &[]);
     let said = stderr(&out);
     assert!(said.contains(marker), "a broken hard link went unmentioned: {said:?}");
-    assert!(said.contains("stop tracking"), "it must say what actually happens: {said:?}");
+    assert!(
+        said.contains("stop tracking"),
+        "it must say what actually happens: {said:?}"
+    );
     // Information, not a refusal: the write is correct and the user asked for it.
-    assert!(out.status.success(), "the warning blocked the write: {:?}", out.status.code());
-    assert_eq!(settings_of(&linked)["statusLine"]["command"], "claude-status --statusline");
+    assert!(
+        out.status.success(),
+        "the warning blocked the write: {:?}",
+        out.status.code()
+    );
+    assert_eq!(
+        settings_of(&linked)["statusLine"]["command"],
+        "claude-status --statusline"
+    );
 
     // Silent: an ordinary file. The seeded settings carry no foreign statusLine,
     // so stderr has nothing else to say and can be asserted empty outright.
@@ -1148,7 +1455,11 @@ fn a_write_that_breaks_a_hard_link_says_so_and_only_then() {
     std::os::unix::fs::symlink(&real, &link).unwrap();
 
     let out = run_in(&["--configure"], "", Some(symlinked.path()), None, &[]);
-    assert!(!stderr(&out).contains(marker), "a symlink was reported as a broken hard link: {:?}", stderr(&out));
+    assert!(
+        !stderr(&out).contains(marker),
+        "a symlink was reported as a broken hard link: {:?}",
+        stderr(&out)
+    );
 
     // `--dry-run` gets it too, in the `would` form: a preview that stayed quiet
     // about this would be silent on the only thing it is uniquely good for.
@@ -1161,8 +1472,15 @@ fn a_write_that_breaks_a_hard_link_says_so_and_only_then() {
 
     let out = run_in(&["--configure", "--dry-run"], "", Some(dry.path()), None, &[]);
     let said = stderr(&out);
-    assert!(said.contains(marker) && said.contains("would stop"), "a dry run hid the warning: {said:?}");
-    assert_eq!(std::fs::read_to_string(&dry_other).unwrap(), r#"{"model":"opus"}"#, "the dry run wrote anyway");
+    assert!(
+        said.contains(marker) && said.contains("would stop"),
+        "a dry run hid the warning: {said:?}"
+    );
+    assert_eq!(
+        std::fs::read_to_string(&dry_other).unwrap(),
+        r#"{"model":"opus"}"#,
+        "the dry run wrote anyway"
+    );
 }
 
 /// A read-only `settings.json` is replaced anyway — `rename` needs write
@@ -1182,17 +1500,32 @@ fn a_read_only_settings_file_is_rewritten_and_says_so() {
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o400)).unwrap();
 
     let out = run_in(&["--configure"], "", Some(home.path()), None, &[]);
-    assert!(out.status.success(), "a read-only file is not a refusal: {:?}", out.status.code());
-    assert!(stderr(&out).contains("read-only"), "the user was not told: {:?}", stderr(&out));
+    assert!(
+        out.status.success(),
+        "a read-only file is not a refusal: {:?}",
+        out.status.code()
+    );
+    assert!(
+        stderr(&out).contains("read-only"),
+        "the user was not told: {:?}",
+        stderr(&out)
+    );
 
-    assert_eq!(settings_of(&home)["statusLine"]["command"], "claude-status --statusline");
+    assert_eq!(
+        settings_of(&home)["statusLine"]["command"],
+        "claude-status --statusline"
+    );
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o400, "the mode itself was not preserved: {mode:o}");
 
     // A writable file must stay silent, or the warning becomes noise on every run.
     let ordinary = configure_home(Some(r#"{"model":"opus"}"#));
     let out = run_in(&["--configure"], "", Some(ordinary.path()), None, &[]);
-    assert!(!stderr(&out).contains("read-only"), "an ordinary file warned: {:?}", stderr(&out));
+    assert!(
+        !stderr(&out).contains("read-only"),
+        "an ordinary file warned: {:?}",
+        stderr(&out)
+    );
 }
 
 /// `settings.json` can carry an `env` block with credentials in it, and a fresh
@@ -1206,7 +1539,11 @@ fn writing_settings_keeps_the_permissions_it_had() {
     let path = home.path().join(".claude").join("settings.json");
     std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    assert!(run_in(&["--configure"], "", Some(home.path()), None, &[]).status.success());
+    assert!(
+        run_in(&["--configure"], "", Some(home.path()), None, &[])
+            .status
+            .success()
+    );
     let mode = std::fs::metadata(&path).unwrap().permissions().mode() & 0o777;
     assert_eq!(mode, 0o600, "the file was widened to {mode:o}");
 }
@@ -1234,7 +1571,11 @@ fn no_intermediate_file_is_left_wider_than_the_settings_it_holds() {
     let dir = home.path().join(".claude");
     std::fs::set_permissions(dir.join("settings.json"), std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    assert!(run_in(&["--configure"], "", Some(home.path()), None, &[]).status.success());
+    assert!(
+        run_in(&["--configure"], "", Some(home.path()), None, &[])
+            .status
+            .success()
+    );
 
     for entry in std::fs::read_dir(&dir).unwrap().filter_map(Result::ok) {
         let name = entry.file_name().to_string_lossy().into_owned();
@@ -1252,7 +1593,11 @@ fn no_intermediate_file_is_left_wider_than_the_settings_it_holds() {
 #[test]
 fn configure_seeds_a_schema_only_user_config_and_leaves_an_existing_one_alone() {
     let fresh = configure_home(None);
-    assert!(run_in(&["--configure"], "", Some(fresh.path()), None, &[]).status.success());
+    assert!(
+        run_in(&["--configure"], "", Some(fresh.path()), None, &[])
+            .status
+            .success()
+    );
 
     let path = fresh.path().join(".config").join("claude-status").join("config.json");
     let seeded = std::fs::read_to_string(&path).expect("the config was seeded");
@@ -1269,8 +1614,16 @@ fn configure_seeds_a_schema_only_user_config_and_leaves_an_existing_one_alone() 
     let body = "{\n\t\"projectName\": \"mine\"\n}";
     std::fs::write(&existing, body).unwrap();
 
-    assert!(run_in(&["--configure"], "", Some(kept.path()), None, &[]).status.success());
-    assert_eq!(std::fs::read_to_string(&existing).unwrap(), body, "an existing config was touched");
+    assert!(
+        run_in(&["--configure"], "", Some(kept.path()), None, &[])
+            .status
+            .success()
+    );
+    assert_eq!(
+        std::fs::read_to_string(&existing).unwrap(),
+        body,
+        "an existing config was touched"
+    );
 }
 
 /// A write that could not happen is a **failure**, not a note in the report.
@@ -1293,7 +1646,11 @@ fn a_write_that_fails_reports_it_and_exits_non_zero() {
     std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700)).unwrap();
 
     assert_eq!(out.status.code(), Some(1), "a failed write reported success");
-    assert!(stdout(&out).contains("FAILED"), "and the report is silent about it: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("FAILED"),
+        "and the report is silent about it: {}",
+        stdout(&out)
+    );
     assert!(!stderr(&out).is_empty(), "nothing on stderr said why");
 }
 
@@ -1310,10 +1667,21 @@ fn with_no_home_configure_refuses_rather_than_writing_somewhere_relative() {
     let out = run_without_home(&["--configure"], "", dir.path(), &[]);
     assert_eq!(out.status.code(), Some(1));
     assert_eq!(stdout(&out), "");
-    assert!(stderr(&out).contains("$HOME"), "it names what is missing: {}", stderr(&out));
+    assert!(
+        stderr(&out).contains("$HOME"),
+        "it names what is missing: {}",
+        stderr(&out)
+    );
 
-    let after: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
-    assert_eq!(after, vec![marker.file_name().unwrap()], "something was written: {after:?}");
+    let after: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        after,
+        vec![marker.file_name().unwrap()],
+        "something was written: {after:?}"
+    );
 }
 
 /// The wiring `--configure` writes is the wiring `--doctor` reads back — the two
@@ -1322,15 +1690,25 @@ fn with_no_home_configure_refuses_rather_than_writing_somewhere_relative() {
 #[test]
 fn what_configure_writes_is_what_doctor_reports_as_wired() {
     let home = configure_home(None);
-    assert!(run_in(&["--configure"], "", Some(home.path()), None, &[]).status.success());
+    assert!(
+        run_in(&["--configure"], "", Some(home.path()), None, &[])
+            .status
+            .success()
+    );
 
     let report = stdout(&run_in(&["--doctor"], "", Some(home.path()), None, &[]));
     let wiring = report.split("CLAUDE WIRING").nth(1).expect("the section is present");
-    let wiring = wiring.split("\nEFFECTIVE LAYOUT").next().expect("split always yields one");
+    let wiring = wiring
+        .split("\nEFFECTIVE LAYOUT")
+        .next()
+        .expect("split always yields one");
     assert!(wiring.contains("claude-status --statusline"), "{wiring}");
     assert!(wiring.contains("claude-status --subagent"), "{wiring}");
     assert!(wiring.contains("claude-status --caps-hook"), "{wiring}");
-    assert!(!wiring.contains("<not set>"), "a key --configure just wrote reads as unset: {wiring}");
+    assert!(
+        !wiring.contains("<not set>"),
+        "a key --configure just wrote reads as unset: {wiring}"
+    );
 }
 
 #[test]
@@ -1373,7 +1751,11 @@ fn help_is_a_short_index_that_points_at_the_website() {
     let out = run(&home, &["--help"], "", &[]);
     let text = stdout(&out);
 
-    assert!(text.lines().count() < 30, "help grew back to {} lines:\n{text}", text.lines().count());
+    assert!(
+        text.lines().count() < 30,
+        "help grew back to {} lines:\n{text}",
+        text.lines().count()
+    );
     // Structure, not just keywords: a blob containing every substring below and
     // nothing else passes a `contains`-only test while being useless as help.
     for section in ["USAGE:", "MODIFIERS:", "MORE:"] {
@@ -1385,9 +1767,15 @@ fn help_is_a_short_index_that_points_at_the_website() {
     // The wired surfaces are absent on purpose — the tool calls them, not the
     // user. `--refresh` included: the render spawns this binary with it.
     for wired in ["--statusline", "--subagent", "--caps-hook", "--refresh"] {
-        assert!(!text.contains(wired), "{wired} is back in the help a user reads:\n{text}");
+        assert!(
+            !text.contains(wired),
+            "{wired} is back in the help a user reads:\n{text}"
+        );
     }
-    assert!(text.contains("https://claude-status.virajp.dev"), "everything cut needs somewhere to have gone:\n{text}");
+    assert!(
+        text.contains("https://claude-status.virajp.dev"),
+        "everything cut needs somewhere to have gone:\n{text}"
+    );
     assert!(out.status.success());
 }
 
@@ -1397,7 +1785,13 @@ fn debug_alone_reports_layers_wiring_layout_and_git() {
     let out = run(&home, &["--doctor"], "", &[]);
     let text = stdout(&out);
 
-    for section in ["CONFIG LAYERS", "CLAUDE WIRING", "EFFECTIVE LAYOUT", "GIT", "SAMPLE RENDER"] {
+    for section in [
+        "CONFIG LAYERS",
+        "CLAUDE WIRING",
+        "EFFECTIVE LAYOUT",
+        "GIT",
+        "SAMPLE RENDER",
+    ] {
         assert!(text.contains(section), "missing {section}");
     }
     assert!(
@@ -1412,7 +1806,11 @@ fn debug_alone_reports_layers_wiring_layout_and_git() {
     // and would still pass if the sweep were moved to cover it — which would
     // silently strip the colours the section exists to show.
     let sample = text.split("SAMPLE RENDER").nth(1).expect("the section is present");
-    assert!(sample.contains('\u{1b}'), "the sample render lost its colour: {}", sample.escape_debug());
+    assert!(
+        sample.contains('\u{1b}'),
+        "the sample render lost its colour: {}",
+        sample.escape_debug()
+    );
 }
 
 /// **Criterion 8.** A machine with no config file anywhere is described as
@@ -1431,12 +1829,27 @@ fn debug_calls_a_config_free_machine_normal_and_a_broken_config_not() {
     let clean = stdout(&run_in(&["--doctor"], "", Some(bare.path()), Some(cwd.path()), &[]));
     let layers = clean.split("\nCLAUDE WIRING").next().expect("split always yields one");
 
-    assert!(layers.contains("user     using defaults"), "an absent user config reads as broken:\n{layers}");
-    assert!(layers.contains("repo     using defaults"), "an absent repo config reads as broken:\n{layers}");
-    assert!(layers.contains("(no file)"), "it says the path it looked at had nothing behind it:\n{layers}");
-    assert!(!layers.contains("not found"), "the config-free state is still called an absence:\n{layers}");
+    assert!(
+        layers.contains("user     using defaults"),
+        "an absent user config reads as broken:\n{layers}"
+    );
+    assert!(
+        layers.contains("repo     using defaults"),
+        "an absent repo config reads as broken:\n{layers}"
+    );
+    assert!(
+        layers.contains("(no file)"),
+        "it says the path it looked at had nothing behind it:\n{layers}"
+    );
+    assert!(
+        !layers.contains("not found"),
+        "the config-free state is still called an absence:\n{layers}"
+    );
     assert!(!layers.contains("UNREADABLE"), "nothing here is unreadable:\n{layers}");
-    assert!(clean.contains("embedded loaded"), "and the layer actually in use is named:\n{clean}");
+    assert!(
+        clean.contains("embedded loaded"),
+        "and the layer actually in use is named:\n{clean}"
+    );
 
     // The distinction the word exists for. `Home::new` seeds a valid config, so
     // this one is planted by hand.
@@ -1447,7 +1860,10 @@ fn debug_calls_a_config_free_machine_normal_and_a_broken_config_not() {
 
     let report = stdout(&run_in(&["--doctor"], "", Some(broken.path()), Some(cwd.path()), &[]));
     let layers = report.split("\nCLAUDE WIRING").next().expect("split always yields one");
-    assert!(layers.contains("user     UNREADABLE"), "a config that will not parse reads as fine:\n{layers}");
+    assert!(
+        layers.contains("user     UNREADABLE"),
+        "a config that will not parse reads as fine:\n{layers}"
+    );
     assert!(!layers.contains("user     using defaults"), "{layers}");
 }
 
@@ -1457,8 +1873,15 @@ fn a_malformed_payload_renders_a_normal_bar_not_the_fallback() {
     for payload in ["", "not json at all", "[1,2,3]", "null", "{\"model\":12345}"] {
         let out = run(&home, &["--statusline"], payload, &[]);
         let bar = stdout(&out);
-        assert!(bar.contains("Claude"), "{payload:?} should fall back to the model name, got: {}", bar.escape_debug());
-        assert!(!bar.starts_with('\u{26a1}'), "{payload:?} must not trigger the panic fallback");
+        assert!(
+            bar.contains("Claude"),
+            "{payload:?} should fall back to the model name, got: {}",
+            bar.escape_debug()
+        );
+        assert!(
+            !bar.starts_with('\u{26a1}'),
+            "{payload:?} must not trigger the panic fallback"
+        );
         assert!(out.status.success());
     }
 }
@@ -1484,7 +1907,10 @@ fn an_unknown_segment_warns_on_stderr_omits_and_still_exits_zero() {
     assert!(stderr(&out).contains("unknown segment"), "stderr: {}", stderr(&out));
     assert!(stderr(&out).contains("nosuchsegment"));
     let bar = stdout(&out);
-    assert!(bar.contains("Opus 4.8") && bar.contains("$46.51"), "the siblings still rendered");
+    assert!(
+        bar.contains("Opus 4.8") && bar.contains("$46.51"),
+        "the siblings still rendered"
+    );
     assert!(!bar.contains("nosuchsegment"), "stdout carries no diagnostic");
     assert!(out.status.success(), "an unknown segment is not fatal");
 }
@@ -1493,7 +1919,12 @@ fn an_unknown_segment_warns_on_stderr_omits_and_still_exits_zero() {
 fn the_usage_mirror_is_written_when_the_env_var_is_set() {
     let home = Home::new(&safe_config());
     let usage = TempDir::new().unwrap();
-    let out = run(&home, &["--statusline"], FIXTURE, &[("AI_PLUGINS_USAGE_DIR", usage.path().to_str().unwrap())]);
+    let out = run(
+        &home,
+        &["--statusline"],
+        FIXTURE,
+        &[("AI_PLUGINS_USAGE_DIR", usage.path().to_str().unwrap())],
+    );
     assert!(out.status.success());
 
     let mirrored = std::fs::read_to_string(usage.path().join("abc123.json")).expect("<session_id>.json exists");
@@ -1522,12 +1953,19 @@ fn nothing_is_written_when_the_usage_env_var_is_unset() {
     // it is empty — which it would be however the mirror behaved.
     let with = run(&home, &["--statusline"], FIXTURE, &[("AI_PLUGINS_USAGE_DIR", dir)]);
     assert!(with.status.success());
-    assert!(usage.path().join("abc123.json").exists(), "the fixture does not name the directory the mirror uses");
+    assert!(
+        usage.path().join("abc123.json").exists(),
+        "the fixture does not name the directory the mirror uses"
+    );
     std::fs::remove_file(usage.path().join("abc123.json")).unwrap();
 
     let out = run(&home, &["--statusline"], FIXTURE, &[]);
     assert!(out.status.success());
-    assert_eq!(std::fs::read_dir(usage.path()).unwrap().count(), 0, "the mirror is inert without the env var");
+    assert_eq!(
+        std::fs::read_dir(usage.path()).unwrap().count(),
+        0,
+        "the mirror is inert without the env var"
+    );
 }
 
 #[test]
@@ -1554,7 +1992,10 @@ fn the_refresh_child_is_recognised_and_silent() {
     // Without this the assertions above hold for a binary that recognises
     // neither, since the fixture's stdin is piped either way.
     let stale = run(&home, &[OLD_REFRESH_FLAG], FIXTURE, &[]);
-    assert!(stdout(&stale).contains("missing --statusline"), "the old name is still a surface flag");
+    assert!(
+        stdout(&stale).contains("missing --statusline"),
+        "the old name is still a surface flag"
+    );
 }
 
 /// The retired flag name, spelled in two halves.
@@ -1603,7 +2044,11 @@ fn the_old_refresh_flag_name_survives_only_where_it_records_the_rename() {
         .current_dir(root)
         .output()
         .expect("git ls-files runs in a checkout");
-    assert!(listing.status.success(), "git ls-files failed: {}", String::from_utf8_lossy(&listing.stderr));
+    assert!(
+        listing.status.success(),
+        "git ls-files failed: {}",
+        String::from_utf8_lossy(&listing.stderr)
+    );
 
     let files: Vec<&str> = std::str::from_utf8(&listing.stdout)
         .expect("git paths are utf-8 here")
@@ -1614,7 +2059,11 @@ fn the_old_refresh_flag_name_survives_only_where_it_records_the_rename() {
     // A scan of nothing passes. Cycle 03 shipped a guard that never walked the
     // repo root and cycle 04 one that could not fail; this is the assertion
     // that keeps *this* one from joining them.
-    assert!(files.len() > 100, "git ls-files returned {} files — the scan would be vacuous", files.len());
+    assert!(
+        files.len() > 100,
+        "git ls-files returned {} files — the scan would be vacuous",
+        files.len()
+    );
 
     let mut scanned = 0usize;
     for rel in files {
@@ -1635,10 +2084,17 @@ fn the_old_refresh_flag_name_survives_only_where_it_records_the_rename() {
             }
         }
     }
-    assert!(scanned > 50, "only {scanned} readable files scanned — the scan would be vacuous");
+    assert!(
+        scanned > 50,
+        "only {scanned} readable files scanned — the scan would be vacuous"
+    );
 
     found.sort();
-    assert_eq!(found, Vec::<String>::new(), "the old flag name is still being used, not merely recorded");
+    assert_eq!(
+        found,
+        Vec::<String>::new(),
+        "the old flag name is still being used, not merely recorded"
+    );
 }
 
 #[test]
@@ -1684,12 +2140,24 @@ fn a_scalar_where_a_block_belongs_costs_that_block_and_nothing_else() {
     assert!(out.status.success(), "exit code {:?}", out.status.code());
     let bar = stdout(&out);
 
-    assert!(bar.contains("e2e-fixture"), "the layer survived its bad block: {}", bar.escape_debug());
-    assert!(!bar.contains("Opus 4.8"), "and its two-segment layout applied, so `model` is absent");
+    assert!(
+        bar.contains("e2e-fixture"),
+        "the layer survived its bad block: {}",
+        bar.escape_debug()
+    );
+    assert!(
+        !bar.contains("Opus 4.8"),
+        "and its two-segment layout applied, so `model` is absent"
+    );
 
     // The gauge itself falls back to the shipped ten-wide meter.
     let cells = bar.chars().filter(|c| *c == '\u{25b0}' || *c == '\u{25b1}').count();
-    assert_eq!(cells, 10, "the shipped width, not a gauge built from `5`: {}", bar.escape_debug());
+    assert_eq!(
+        cells,
+        10,
+        "the shipped width, not a gauge built from `5`: {}",
+        bar.escape_debug()
+    );
 
     assert!(
         !stderr(&out).contains("could not be read"),
@@ -1720,13 +2188,24 @@ fn a_piped_surface_emits_no_escape_the_renderer_did_not_put_there() {
         "the piped report carried an escape: {}",
         before_sample.escape_debug()
     );
-    assert!(sample.contains('\u{1b}'), "the control failed: the sample render is supposed to be coloured");
+    assert!(
+        sample.contains('\u{1b}'),
+        "the control failed: the sample render is supposed to be coloured"
+    );
 
     // The other two human-facing surfaces, whole.
     for args in [&["--configure", "--dry-run"][..], &["--help"]] {
         let out = run(&home, args, "", &[]);
-        assert!(!stdout(&out).contains('\u{1b}'), "{args:?} coloured a pipe: {}", stdout(&out).escape_debug());
-        assert!(!stderr(&out).contains('\u{1b}'), "{args:?} coloured piped stderr: {}", stderr(&out).escape_debug());
+        assert!(
+            !stdout(&out).contains('\u{1b}'),
+            "{args:?} coloured a pipe: {}",
+            stdout(&out).escape_debug()
+        );
+        assert!(
+            !stderr(&out).contains('\u{1b}'),
+            "{args:?} coloured piped stderr: {}",
+            stderr(&out).escape_debug()
+        );
     }
 
     // And the stderr diagnostics, which are the ones that took a `Health`.
@@ -1757,12 +2236,23 @@ fn an_unrecognised_argument_is_named_on_stderr_and_leaves_stdout_byte_identical(
 
     assert_eq!(stdout(&strayed), stdout(&clean), "a stray token changed the bar");
     assert!(strayed.status.success(), "and it must not change the exit code either");
-    assert_eq!(stderr(&clean), "", "the control run says nothing, so the stderr below is the stray token's");
+    assert_eq!(
+        stderr(&clean),
+        "",
+        "the control run says nothing, so the stderr below is the stray token's"
+    );
 
     let err = stderr(&strayed);
-    assert!(err.contains(r#"unrecognised argument "--nonsense""#), "the token is not named: {}", err.escape_debug());
+    assert!(
+        err.contains(r#"unrecognised argument "--nonsense""#),
+        "the token is not named: {}",
+        err.escape_debug()
+    );
     for section in ["USAGE:", "MODIFIERS:", "MORE:"] {
-        assert!(err.contains(section), "the {section} section of the help did not follow it");
+        assert!(
+            err.contains(section),
+            "the {section} section of the help did not follow it"
+        );
     }
 }
 
@@ -1781,14 +2271,28 @@ fn the_old_debug_flag_is_named_as_unrecognised_and_narrates_nothing() {
     assert_eq!(stdout(&old), stdout(&plain), "the bar is untouched by the dead flag");
 
     let err = stderr(&old);
-    assert!(err.contains(r#"unrecognised argument "--debug""#), "the old name is not named: {}", err.escape_debug());
-    assert!(!err.contains("repo root:"), "--debug still turned narration on: {}", err.escape_debug());
+    assert!(
+        err.contains(r#"unrecognised argument "--debug""#),
+        "the old name is not named: {}",
+        err.escape_debug()
+    );
+    assert!(
+        !err.contains("repo root:"),
+        "--debug still turned narration on: {}",
+        err.escape_debug()
+    );
     // And the help it printed carries the rename, so the user is not merely
     // told the flag is wrong — they are told what replaced it.
-    assert!(err.contains("(earlier flag was --debug)"), "the help on stderr does not name what replaced it");
+    assert!(
+        err.contains("(earlier flag was --debug)"),
+        "the help on stderr does not name what replaced it"
+    );
 
     let new = run(&home, &["--statusline", "--doctor"], FIXTURE, &[]);
-    assert!(stderr(&new).contains("repo root:"), "the control failed: --doctor stopped narrating");
+    assert!(
+        stderr(&new).contains("repo root:"),
+        "the control failed: --doctor stopped narrating"
+    );
     assert!(!stderr(&new).contains("unrecognised"), "and it is a recognised flag");
 }
 
@@ -1801,10 +2305,21 @@ fn the_help_mode_names_the_stray_token_without_printing_the_help_twice() {
     let home = Home::new(&safe_config());
     let out = run(&home, &["--help", "--nonsense"], "", &[]);
 
-    assert!(stdout(&out).contains("USAGE:"), "the help belongs on stdout when --help asked for it");
+    assert!(
+        stdout(&out).contains("USAGE:"),
+        "the help belongs on stdout when --help asked for it"
+    );
     let err = stderr(&out);
-    assert!(err.contains(r#"unrecognised argument "--nonsense""#), "the token is still named: {}", err.escape_debug());
-    assert!(!err.contains("USAGE:"), "the help was repeated on the second stream: {}", err.escape_debug());
+    assert!(
+        err.contains(r#"unrecognised argument "--nonsense""#),
+        "the token is still named: {}",
+        err.escape_debug()
+    );
+    assert!(
+        !err.contains("USAGE:"),
+        "the help was repeated on the second stream: {}",
+        err.escape_debug()
+    );
 }
 
 /// A linked worktree's dirty state is read **in the worktree**, not in the
@@ -1840,7 +2355,11 @@ fn a_dirty_linked_worktree_renders_its_own_dirty_marker() {
             .current_dir(cwd)
             .output()
             .expect("git runs in the test environment");
-        assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+        assert!(
+            out.status.success(),
+            "git {args:?} failed: {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     let home = Home::new(&safe_config());
@@ -1860,7 +2379,10 @@ fn a_dirty_linked_worktree_renders_its_own_dirty_marker() {
     git(&repo, &["commit", "-qm", "one"]);
 
     let worktree = repo.join(".worktrees").join("feature");
-    git(&repo, &["worktree", "add", "-q", "-b", "feature", worktree.to_str().unwrap()]);
+    git(
+        &repo,
+        &["worktree", "add", "-q", "-b", "feature", worktree.to_str().unwrap()],
+    );
 
     // One tracked line added, in the worktree only. Tracked rather than
     // untracked on purpose: an untracked file contributes a flat `+1` however
@@ -1906,12 +2428,19 @@ fn real_git(cwd: &Path, args: &[&str]) {
         .current_dir(cwd)
         .output()
         .expect("git runs in the test environment");
-    assert!(out.status.success(), "git {args:?} failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "git {args:?} failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 }
 
 /// Whether the tests that need a real `git` can run at all.
 fn git_on_path() -> bool {
-    Command::new("git").arg("--version").output().is_ok_and(|out| out.status.success())
+    Command::new("git")
+        .arg("--version")
+        .output()
+        .is_ok_and(|out| out.status.success())
 }
 
 /// A user layer that names no repository and stands ASCII in for the project
@@ -1957,7 +2486,18 @@ fn github_fixture() -> (TempDir, std::path::PathBuf, std::path::PathBuf) {
     std::fs::write(lib.join("lib.txt"), "lib\n").unwrap();
     real_git(&lib, &["add", "-A"]);
     real_git(&lib, &["commit", "-qm", "one"]);
-    real_git(&widget, &["-c", "protocol.file.allow=always", "submodule", "add", "-q", lib.to_str().unwrap(), "lib"]);
+    real_git(
+        &widget,
+        &[
+            "-c",
+            "protocol.file.allow=always",
+            "submodule",
+            "add",
+            "-q",
+            lib.to_str().unwrap(),
+            "lib",
+        ],
+    );
 
     (tmp, widget, wt)
 }
@@ -1977,17 +2517,45 @@ fn a_repository_is_named_by_its_origin_from_the_checkout_a_worktree_and_a_submod
     let (_tmp, widget, wt) = github_fixture();
 
     let in_checkout = stdout(&run(&home, &["--statusline"], &payload_in(&widget), &[]));
-    assert!(in_checkout.contains("H acme/widget"), "the checkout: {}", in_checkout.escape_debug());
-    assert!(in_checkout.contains("main"), "the checkout's branch: {}", in_checkout.escape_debug());
+    assert!(
+        in_checkout.contains("H acme/widget"),
+        "the checkout: {}",
+        in_checkout.escape_debug()
+    );
+    assert!(
+        in_checkout.contains("main"),
+        "the checkout's branch: {}",
+        in_checkout.escape_debug()
+    );
 
     let in_worktree = stdout(&run(&home, &["--statusline"], &payload_in(&wt), &[]));
-    assert!(in_worktree.contains("H acme/widget"), "the worktree: {}", in_worktree.escape_debug());
-    assert!(in_worktree.contains("wt"), "the worktree's own branch: {}", in_worktree.escape_debug());
-    assert!(!in_worktree.contains("main"), "the worktree took the checkout's branch: {}", in_worktree.escape_debug());
+    assert!(
+        in_worktree.contains("H acme/widget"),
+        "the worktree: {}",
+        in_worktree.escape_debug()
+    );
+    assert!(
+        in_worktree.contains("wt"),
+        "the worktree's own branch: {}",
+        in_worktree.escape_debug()
+    );
+    assert!(
+        !in_worktree.contains("main"),
+        "the worktree took the checkout's branch: {}",
+        in_worktree.escape_debug()
+    );
 
     let in_submodule = stdout(&run(&home, &["--statusline"], &payload_in(&widget.join("lib")), &[]));
-    assert!(in_submodule.contains("H acme/widget"), "the submodule: {}", in_submodule.escape_debug());
-    assert!(in_submodule.contains("main"), "the submodule's own branch: {}", in_submodule.escape_debug());
+    assert!(
+        in_submodule.contains("H acme/widget"),
+        "the submodule: {}",
+        in_submodule.escape_debug()
+    );
+    assert!(
+        in_submodule.contains("main"),
+        "the submodule's own branch: {}",
+        in_submodule.escape_debug()
+    );
 }
 
 /// With no `origin`, the repository is named `parent/base` of its root under
@@ -2026,7 +2594,10 @@ fn doctor_names_how_the_project_was_identified() {
         .find(|l| l.trim_start().starts_with("project:"))
         .unwrap_or_else(|| panic!("no project: row in the GIT section: {report}"));
     assert!(row.contains("github"), "the row does not name the kind: {row}");
-    assert!(row.contains("acme/widget"), "the row does not name the repository: {row}");
+    assert!(
+        row.contains("acme/widget"),
+        "the row does not name the repository: {row}"
+    );
 }
 
 #[test]
@@ -2074,7 +2645,11 @@ fn a_hanging_git_costs_one_shared_budget_not_one_per_subprocess() {
     std::fs::write(repo.path().join(".git").join("HEAD"), "ref: refs/heads/main\n").unwrap();
 
     let payload = format!(r#"{{"workspace":{{"current_dir":"{}"}}}}"#, repo.path().display());
-    let path = format!("{}:{}", shim_dir.path().display(), std::env::var("PATH").unwrap_or_default());
+    let path = format!(
+        "{}:{}",
+        shim_dir.path().display(),
+        std::env::var("PATH").unwrap_or_default()
+    );
 
     let started = std::time::Instant::now();
     let out = run(&home, &["--statusline"], &payload, &[("PATH", &path)]);
@@ -2086,7 +2661,10 @@ fn a_hanging_git_costs_one_shared_budget_not_one_per_subprocess() {
     // The shim actually ran — without this the timing below proves nothing,
     // which is exactly the state this test was in before the warm-up.
     let invocations = std::fs::read_dir(&alive).unwrap().count();
-    assert!(invocations >= 2, "the hanging git was never reached; saw {invocations} invocations");
+    assert!(
+        invocations >= 2,
+        "the hanging git was never reached; saw {invocations} invocations"
+    );
 
     assert!(
         elapsed < std::time::Duration::from_millis(900),
@@ -2102,9 +2680,16 @@ fn stdout_never_carries_a_diagnostic_whatever_the_input() {
 
     let bar = stdout(&out);
     for noise in ["claude-status:", "unknown segment", "config layer", "error"] {
-        assert!(!bar.contains(noise), "{noise:?} leaked onto stdout: {}", bar.escape_debug());
+        assert!(
+            !bar.contains(noise),
+            "{noise:?} leaked onto stdout: {}",
+            bar.escape_debug()
+        );
     }
-    assert!(!stderr(&out).is_empty(), "the diagnostics did happen — just not on stdout");
+    assert!(
+        !stderr(&out).is_empty(),
+        "the diagnostics did happen — just not on stdout"
+    );
 }
 
 /// Runs the binary with **no `$HOME` at all**, which is the case the
@@ -2140,8 +2725,10 @@ fn run_in(args: &[&str], stdin: &str, home: Option<&Path>, cwd: Option<&Path>, e
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
     if let Some(home) = home {
-        cmd.env("HOME", home)
-            .env("CLAUDE_STATUS_SPEND_CACHE", home.join(".cache").join("claude-status").join("spend.json"));
+        cmd.env("HOME", home).env(
+            "CLAUDE_STATUS_SPEND_CACHE",
+            home.join(".cache").join("claude-status").join("spend.json"),
+        );
     }
     if let Some(cwd) = cwd {
         cmd.current_dir(cwd);
@@ -2220,7 +2807,10 @@ fn settle(home: &Path, expect: Child) {
                 }
                 std::thread::sleep(std::time::Duration::from_millis(10));
             }
-            panic!("no refresh child wrote {} within 5s — did this run stop spawning one?", cache.display());
+            panic!(
+                "no refresh child wrote {} within 5s — did this run stop spawning one?",
+                cache.display()
+            );
         }
         Child::NotExpected => {
             for _ in 0..25 {
@@ -2277,7 +2867,10 @@ fn snapshot(root: &Path) -> Vec<(String, Option<Vec<u8>>)> {
 fn with_an_empty_home_and_no_repo_a_full_bar_renders_and_nothing_is_created() {
     let home = TempDir::new().unwrap();
     let cwd = TempDir::new().unwrap();
-    assert!(snapshot(home.path()).is_empty(), "the fixture is not empty to begin with");
+    assert!(
+        snapshot(home.path()).is_empty(),
+        "the fixture is not empty to begin with"
+    );
 
     // **A sixth neutralisation, and this test is the reason it is needed.**
     // The module note above lists five, and the fourth — a seeded
@@ -2297,10 +2890,22 @@ fn with_an_empty_home_and_no_repo_a_full_bar_renders_and_nothing_is_created() {
     // A *full* bar, not a fallback line and not one lonely segment. The
     // embedded layout is two rows; the second is git-only and this cwd is not a
     // repo, so the first row is what must be complete.
-    assert!(!bar.starts_with("\u{26a1} Claude"), "the panic fallback rendered: {}", bar.escape_debug());
+    assert!(
+        !bar.starts_with("\u{26a1} Claude"),
+        "the panic fallback rendered: {}",
+        bar.escape_debug()
+    );
     assert!(bar.contains("Opus 4.8"), "{}", bar.escape_debug());
-    assert!(bar.contains("259k/1M (26%)"), "the gauge segment is missing: {}", bar.escape_debug());
-    assert!(bar.contains("$46.51"), "the cost segment is missing: {}", bar.escape_debug());
+    assert!(
+        bar.contains("259k/1M (26%)"),
+        "the gauge segment is missing: {}",
+        bar.escape_debug()
+    );
+    assert!(
+        bar.contains("$46.51"),
+        "the cost segment is missing: {}",
+        bar.escape_debug()
+    );
     assert!(bar.contains('\u{25b0}'), "the embedded gauge glyph came through");
 
     // `Expected`, and it is load-bearing: an empty `$HOME` means no spend
@@ -2314,8 +2919,16 @@ fn with_an_empty_home_and_no_repo_a_full_bar_renders_and_nothing_is_created() {
         .map(|(p, _)| p)
         .filter(|p| !p.starts_with(&cache_prefix()) && p != ".cache/")
         .collect();
-    assert_eq!(created, Vec::<String>::new(), "the render created something outside the cache");
-    assert_eq!(snapshot(cwd.path()), Vec::new(), "the render created something in the cwd");
+    assert_eq!(
+        created,
+        Vec::<String>::new(),
+        "the render created something outside the cache"
+    );
+    assert_eq!(
+        snapshot(cwd.path()),
+        Vec::new(),
+        "the render created something in the cwd"
+    );
 }
 
 /// **Criterion 6**, run rather than reasoned about.
@@ -2361,7 +2974,10 @@ fn with_an_empty_home_and_no_repo_a_full_bar_renders_and_nothing_is_created() {
 fn no_mode_writes_outside_the_cache_directory() {
     let prefix = cache_prefix();
     let outside_cache = |root: &Path| {
-        snapshot(root).into_iter().filter(|(p, _)| !p.starts_with(&prefix) && p != ".cache/").collect::<Vec<_>>()
+        snapshot(root)
+            .into_iter()
+            .filter(|(p, _)| !p.starts_with(&prefix) && p != ".cache/")
+            .collect::<Vec<_>>()
     };
 
     // `spawns` is the third column and the one that took two attempts to get
@@ -2427,7 +3043,11 @@ fn no_mode_writes_outside_the_cache_directory() {
         // After the child, not before it. A mode that wrote nothing itself but
         // spawned something that did would otherwise pass.
         settle(home.path(), spawns);
-        assert_eq!(outside_cache(home.path()), before, "{args:?} wrote under $HOME outside the cache");
+        assert_eq!(
+            outside_cache(home.path()),
+            before,
+            "{args:?} wrote under $HOME outside the cache"
+        );
         assert_eq!(snapshot(repo.path()), repo_before, "{args:?} wrote inside the repo");
     }
 
@@ -2453,11 +3073,29 @@ fn a_user_config_at_the_old_bare_path_is_ignored_by_the_binary() {
     let cwd = TempDir::new().unwrap();
     let old = home.path().join(".config").join("claude-status.json");
     std::fs::create_dir_all(old.parent().unwrap()).unwrap();
-    std::fs::write(&old, r#"{ "projectName": "from-the-old-path", "lines": [["project"]] }"#).unwrap();
+    std::fs::write(
+        &old,
+        r#"{ "projectName": "from-the-old-path", "lines": [["project"]] }"#,
+    )
+    .unwrap();
 
-    let bar = stdout(&run_in(&["--statusline"], FIXTURE, Some(home.path()), Some(cwd.path()), &[]));
-    assert!(!bar.contains("from-the-old-path"), "the old path was still read: {}", bar.escape_debug());
-    assert!(bar.contains("Opus 4.8"), "and the embedded layout rendered instead: {}", bar.escape_debug());
+    let bar = stdout(&run_in(
+        &["--statusline"],
+        FIXTURE,
+        Some(home.path()),
+        Some(cwd.path()),
+        &[],
+    ));
+    assert!(
+        !bar.contains("from-the-old-path"),
+        "the old path was still read: {}",
+        bar.escape_debug()
+    );
+    assert!(
+        bar.contains("Opus 4.8"),
+        "and the embedded layout rendered instead: {}",
+        bar.escape_debug()
+    );
 
     // Not merely unread — untouched. A future "helpfully migrate it" would
     // land here, and this cycle deliberately has no migration.
@@ -2487,19 +3125,38 @@ fn with_no_home_nothing_is_written_relative_to_the_cwd() {
     let marker = dir.path().join("only-this-should-be-here");
     std::fs::write(&marker, "").unwrap();
 
-    run_without_home(&["--statusline"], FIXTURE, dir.path(), &[("CLAUDE_STATUS_USAGE_DIR", "~/usage")]);
+    run_without_home(
+        &["--statusline"],
+        FIXTURE,
+        dir.path(),
+        &[("CLAUDE_STATUS_USAGE_DIR", "~/usage")],
+    );
     // The empty stdout is not decoration. Every assertion below is about a file
     // that was *not* written, and an unrecognised flag writes no files either —
     // so with a stale flag name this whole test would pass having exercised the
     // missing-flag branch instead of the refresh path. That is the shape of
     // vacuity cycle 02 recorded as C7.
     let refresh = run_without_home(&["--refresh"], "", dir.path(), &[]);
-    assert_eq!(stdout(&refresh), "", "--refresh was not recognised, so nothing below was exercised");
+    assert_eq!(
+        stdout(&refresh),
+        "",
+        "--refresh was not recognised, so nothing below was exercised"
+    );
 
-    let after: Vec<_> = std::fs::read_dir(dir.path()).unwrap().map(|e| e.unwrap().file_name()).collect();
-    assert_eq!(after, vec![marker.file_name().unwrap()], "something was written: {after:?}");
+    let after: Vec<_> = std::fs::read_dir(dir.path())
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(
+        after,
+        vec![marker.file_name().unwrap()],
+        "something was written: {after:?}"
+    );
     assert!(!dir.path().join("spend.json").exists(), "the spend cache went relative");
-    assert!(!dir.path().join("~").exists(), "the usage mirror wrote into a directory named `~`");
+    assert!(
+        !dir.path().join("~").exists(),
+        "the usage mirror wrote into a directory named `~`"
+    );
 }
 
 #[test]
@@ -2540,7 +3197,11 @@ fn with_no_home_the_caps_hook_stays_silent() {
     // a breach-level mirror here is exactly what it would have found and acted
     // on. Without this the test proves nothing: an absent file produces silence
     // either way, which is how it passed before this seeding was added.
-    seed_mirror(&dir.path().join("~").join("usage"), "s1", r#"{"sevenDayPct":99,"sevenDayResetsAt":1774600000}"#);
+    seed_mirror(
+        &dir.path().join("~").join("usage"),
+        "s1",
+        r#"{"sevenDayPct":99,"sevenDayResetsAt":1774600000}"#,
+    );
 
     let out = run_without_home(
         &["--caps-hook"],
@@ -2614,16 +3275,36 @@ fn doctor_reports_a_hostile_config_without_obeying_it() {
     // parse, read as UNREADABLE, and the escape assertion below passes having
     // exercised nothing — which is what this test did at first, and what it
     // silently went back to doing when the repo layer was narrowed.
-    assert!(diagnostics.contains("user     loaded"), "the user layer never loaded: {diagnostics}");
-    assert!(diagnostics.contains("repo     loaded"), "the repo layer never loaded: {diagnostics}");
-    assert!(!diagnostics.contains(esc), "an escape reached the report: {}", diagnostics.escape_debug());
-    assert!(diagnostics.contains("EFFECTIVE LAYOUT"), "the report was not produced at all: {report}");
-    assert!(report.contains("SAMPLE RENDER"), "the sample render must still be appended");
+    assert!(
+        diagnostics.contains("user     loaded"),
+        "the user layer never loaded: {diagnostics}"
+    );
+    assert!(
+        diagnostics.contains("repo     loaded"),
+        "the repo layer never loaded: {diagnostics}"
+    );
+    assert!(
+        !diagnostics.contains(esc),
+        "an escape reached the report: {}",
+        diagnostics.escape_debug()
+    );
+    assert!(
+        diagnostics.contains("EFFECTIVE LAYOUT"),
+        "the report was not produced at all: {report}"
+    );
+    assert!(
+        report.contains("SAMPLE RENDER"),
+        "the sample render must still be appended"
+    );
 
     // The repo's name is *rendered*, not merely dropped — the sanitiser is what
     // makes it safe, so it has to have arrived to have been sanitised.
     let sample = report.split("SAMPLE RENDER").nth(1).expect("the section is present");
-    assert!(sample.contains("owned"), "the repo's projectName never reached the sample: {}", sample.escape_debug());
+    assert!(
+        sample.contains("owned"),
+        "the repo's projectName never reached the sample: {}",
+        sample.escape_debug()
+    );
     // The **ESC-prefixed** sequence, not the bare text. `\x1b[2J` erases the
     // display; a literal `[2J` with the ESC stripped is inert characters on a
     // segment, which is precisely what the sanitiser is supposed to leave
@@ -2663,22 +3344,46 @@ fn a_config_cannot_forge_lines_in_the_doctor_report() {
     let report = stdout(&out);
     let diagnostics = report.split("SAMPLE RENDER").next().unwrap();
 
-    assert!(diagnostics.contains("user     loaded"), "the user layer never loaded: {diagnostics}");
+    assert!(
+        diagnostics.contains("user     loaded"),
+        "the user layer never loaded: {diagnostics}"
+    );
 
     // The text itself surviving is correct and expected — the report is
     // *reporting* what the config says. What must not survive is the
     // **structure**: the value may not become a line of its own.
-    let forged = diagnostics.lines().find(|l| l.contains("FORGED")).expect("the value is still reported");
-    assert!(forged.trim_start().starts_with("line 0:"), "it broke out onto its own line: {forged:?}");
+    let forged = diagnostics
+        .lines()
+        .find(|l| l.contains("FORGED"))
+        .expect("the value is still reported");
+    assert!(
+        forged.trim_start().starts_with("line 0:"),
+        "it broke out onto its own line: {forged:?}"
+    );
 
-    let verdict = diagnostics.lines().find(|l| l.contains("everything is fine")).expect("still reported");
-    assert!(verdict.trim_start().starts_with("gate 4"), "it broke out of its gate row: {verdict:?}");
+    let verdict = diagnostics
+        .lines()
+        .find(|l| l.contains("everything is fine"))
+        .expect("still reported");
+    assert!(
+        verdict.trim_start().starts_with("gate 4"),
+        "it broke out of its gate row: {verdict:?}"
+    );
 
     // Exactly one line *begins* each real section header. Counting substrings
     // would count the inert copy inside the `line 0:` row above, which is the
     // report faithfully quoting the config and is not a forgery.
-    let starts_with = |needle: &str| diagnostics.lines().filter(|l| l.trim_start().starts_with(needle)).count();
-    assert_eq!(starts_with("CLAUDE WIRING"), 1, "a section header was forged: {diagnostics}");
+    let starts_with = |needle: &str| {
+        diagnostics
+            .lines()
+            .filter(|l| l.trim_start().starts_with(needle))
+            .count()
+    };
+    assert_eq!(
+        starts_with("CLAUDE WIRING"),
+        1,
+        "a section header was forged: {diagnostics}"
+    );
     assert_eq!(starts_with("VERDICT"), 1, "a VERDICT line was forged: {diagnostics}");
 }
 
@@ -2704,11 +3409,26 @@ fn a_repo_layers_ignored_key_names_cannot_forge_lines_in_the_doctor_report() {
     let report = stdout(&run_in(&["--doctor"], "", Some(home.path()), Some(repo.path()), &[]));
     let diagnostics = report.split("SAMPLE RENDER").next().unwrap();
 
-    let forged = diagnostics.lines().find(|l| l.contains("FORGED")).expect("the key is still reported");
-    assert!(forged.trim_start().starts_with("ignored"), "it broke out onto its own line: {forged:?}");
+    let forged = diagnostics
+        .lines()
+        .find(|l| l.contains("FORGED"))
+        .expect("the key is still reported");
+    assert!(
+        forged.trim_start().starts_with("ignored"),
+        "it broke out onto its own line: {forged:?}"
+    );
 
-    let starts_with = |needle: &str| diagnostics.lines().filter(|l| l.trim_start().starts_with(needle)).count();
-    assert_eq!(starts_with("CLAUDE WIRING"), 1, "a section header was forged: {diagnostics}");
+    let starts_with = |needle: &str| {
+        diagnostics
+            .lines()
+            .filter(|l| l.trim_start().starts_with(needle))
+            .count()
+    };
+    assert_eq!(
+        starts_with("CLAUDE WIRING"),
+        1,
+        "a section header was forged: {diagnostics}"
+    );
     assert_eq!(starts_with("VERDICT"), 1, "a VERDICT line was forged: {diagnostics}");
 }
 
@@ -2740,15 +3460,33 @@ fn a_typo_is_reported_under_its_layer_and_changes_nothing_about_the_bar() {
         .lines()
         .find(|l| l.contains("powerlin`"))
         .unwrap_or_else(|| panic!("--doctor never named the typo:\n{layers}"));
-    assert!(line.contains('\u{26a0}'), "a typo in a closed block is a warning: {line:?}");
-    assert!(line.contains("did you mean `powerline`?"), "and it says what was probably meant: {line:?}");
+    assert!(
+        line.contains('\u{26a0}'),
+        "a typo in a closed block is a warning: {line:?}"
+    );
+    assert!(
+        line.contains("did you mean `powerline`?"),
+        "and it says what was probably meant: {line:?}"
+    );
 
     // Under the **user** layer, not floating at the end of the section: the
     // answer to "why is this doing nothing" is which of three files it is in.
-    let user_at = layers.lines().position(|l| l.starts_with("  user")).expect("a user row");
-    let repo_at = layers.lines().position(|l| l.starts_with("  repo")).expect("a repo row");
-    let finding_at = layers.lines().position(|l| l.contains("powerlin`")).expect("the finding");
-    assert!(user_at < finding_at && finding_at < repo_at, "the finding is not under its layer:\n{layers}");
+    let user_at = layers
+        .lines()
+        .position(|l| l.starts_with("  user"))
+        .expect("a user row");
+    let repo_at = layers
+        .lines()
+        .position(|l| l.starts_with("  repo"))
+        .expect("a repo row");
+    let finding_at = layers
+        .lines()
+        .position(|l| l.contains("powerlin`"))
+        .expect("the finding");
+    assert!(
+        user_at < finding_at && finding_at < repo_at,
+        "the finding is not under its layer:\n{layers}"
+    );
 }
 
 /// **Criterion 5.**
@@ -2762,13 +3500,24 @@ fn doctor_reports_what_a_zero_gauge_width_became() {
         .lines()
         .find(|l| l.contains("gauge.width"))
         .unwrap_or_else(|| panic!("--doctor never reported the coercion:\n{layers}"));
-    assert!(line.contains("0 \u{2192} 10"), "it says what the value became: {line:?}");
-    assert!(!line.contains('\u{26a0}'), "a coercion is a note, not a warning: {line:?}");
+    assert!(
+        line.contains("0 \u{2192} 10"),
+        "it says what the value became: {line:?}"
+    );
+    assert!(
+        !line.contains('\u{26a0}'),
+        "a coercion is a note, not a warning: {line:?}"
+    );
 
     // And the bar really is ten wide, which is what the note claims.
     let bar = stdout(&run(&home, &["--statusline"], FIXTURE, &[]));
     let cells = bar.chars().filter(|c| *c == '\u{25b0}' || *c == '\u{25b1}').count();
-    assert_eq!(cells, 10, "the note described a coercion that did not happen: {}", bar.escape_debug());
+    assert_eq!(
+        cells,
+        10,
+        "the note described a coercion that did not happen: {}",
+        bar.escape_debug()
+    );
 }
 
 /// **Criterion 6, asserted positively.**
@@ -2783,7 +3532,11 @@ fn an_unused_palette_entry_is_a_note_under_its_layer_and_never_an_error() {
         Home::new(r#"{ "spend": { "refreshMinutes": 0, "show": "never" }, "palette": { "nobodys": [1, 2, 3] } }"#);
 
     let out = run(&home, &["--doctor"], "", &[]);
-    assert!(out.status.success(), "a palette key made --doctor fail: {:?}", out.status.code());
+    assert!(
+        out.status.success(),
+        "a palette key made --doctor fail: {:?}",
+        out.status.code()
+    );
     let report = stdout(&out);
     let layers = report.split("\nCLAUDE WIRING").next().expect("split always yields one");
 
@@ -2792,7 +3545,10 @@ fn an_unused_palette_entry_is_a_note_under_its_layer_and_never_an_error() {
         .find(|l| l.contains("palette.nobodys"))
         .unwrap_or_else(|| panic!("--doctor never mentioned the unused palette key:\n{layers}"));
     assert!(line.contains('\u{b7}'), "an open-map key is a note: {line:?}");
-    assert!(!line.contains('\u{26a0}'), "an open-map key must never warn — it is legal: {line:?}");
+    assert!(
+        !line.contains('\u{26a0}'),
+        "an open-map key must never warn — it is legal: {line:?}"
+    );
     assert!(line.contains("is not a key this binary reads"), "{line:?}");
 
     // A palette entry something names is not reported at all.
@@ -2801,7 +3557,10 @@ fn an_unused_palette_entry_is_a_note_under_its_layer_and_never_an_error() {
              "palette": { "mine": [1, 2, 3] }, "defaultFg": "mine" }"#,
     );
     let report = stdout(&run(&used, &["--doctor"], "", &[]));
-    assert!(!report.contains("palette.mine"), "a colour something uses was reported as unused:\n{report}");
+    assert!(
+        !report.contains("palette.mine"),
+        "a colour something uses was reported as unused:\n{report}"
+    );
 }
 
 /// **Criterion 7.** Findings change nothing on stdout and nothing about the
@@ -2827,13 +3586,23 @@ fn findings_change_neither_the_render_nor_the_exit_code() {
     }
 
     let report = run(&messy, &["--doctor"], "", &[]);
-    assert!(report.status.success(), "--doctor exited {:?} over advisory findings", report.status.code());
+    assert!(
+        report.status.success(),
+        "--doctor exited {:?} over advisory findings",
+        report.status.code()
+    );
 
     // Every finding is present — a validator that stopped at the first would
     // send the user round the loop once per typo.
     let out = stdout(&report);
     let layers = out.split("\nCLAUDE WIRING").next().expect("split always yields one");
-    for needle in ["powerlin`", "symbols.contxt", "palette.nobodys", "segments.model.bge", "worktreePattern"] {
+    for needle in [
+        "powerlin`",
+        "symbols.contxt",
+        "palette.nobodys",
+        "segments.model.bge",
+        "worktreePattern",
+    ] {
         assert!(layers.contains(needle), "{needle} is missing from:\n{layers}");
     }
 }
@@ -2858,10 +3627,22 @@ fn a_findings_key_name_cannot_forge_lines_in_the_doctor_report() {
     let report = stdout(&run(&home, &["--doctor"], "", &[]));
     let diagnostics = report.split("SAMPLE RENDER").next().unwrap();
 
-    let starts_with = |needle: &str| diagnostics.lines().filter(|l| l.trim_start().starts_with(needle)).count();
-    assert_eq!(starts_with("CLAUDE WIRING"), 1, "a section header was forged:\n{diagnostics}");
+    let starts_with = |needle: &str| {
+        diagnostics
+            .lines()
+            .filter(|l| l.trim_start().starts_with(needle))
+            .count()
+    };
+    assert_eq!(
+        starts_with("CLAUDE WIRING"),
+        1,
+        "a section header was forged:\n{diagnostics}"
+    );
     assert_eq!(starts_with("VERDICT"), 1, "a VERDICT line was forged:\n{diagnostics}");
-    assert!(diagnostics.contains("FORGED"), "the key is still reported:\n{diagnostics}");
+    assert!(
+        diagnostics.contains("FORGED"),
+        "the key is still reported:\n{diagnostics}"
+    );
 }
 
 /// A correctly written config puts nothing in the section.

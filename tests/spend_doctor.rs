@@ -30,7 +30,8 @@ const CLOSED_PORT_URL: &str = "http://127.0.0.1:1/never";
 /// stream, so a future `{:?}` that leaks a token fails loudly.
 const TOKEN: &str = "stub-token-must-never-be-printed";
 
-const MODERN: &str = r#"{"spend":{"used":{"amount_minor":7593},"limit":{"amount_minor":15000,"exponent":2},"enabled":true}}"#;
+const MODERN: &str =
+    r#"{"spend":{"used":{"amount_minor":7593},"limit":{"amount_minor":15000,"exponent":2},"enabled":true}}"#;
 const NEITHER: &str = r#"{"five_hour":{"utilization":12}}"#;
 
 /// A throwaway `$HOME` with a config layer and seeded credentials.
@@ -82,13 +83,20 @@ fn debug_with_path(home: &TempDir, url: &str, path: &str) -> Output {
     // caller to have remembered. `http::fetch`'s own `#[cfg(test)]` check does
     // not apply to a subprocess, and the macOS keychain is not `$HOME`-scoped —
     // so a missing override means a real token to the real endpoint.
-    assert_ne!(url, claude_status::spend::http::DEFAULT_URL, "this would reach the real spend endpoint");
+    assert_ne!(
+        url,
+        claude_status::spend::http::DEFAULT_URL,
+        "this would reach the real spend endpoint"
+    );
 
     Command::new(BINARY)
         .arg("--doctor")
         .env_clear()
         .env("HOME", home.path())
-        .env("CLAUDE_STATUS_SPEND_CACHE", home.path().join(".cache").join("claude-status").join("spend.json"))
+        .env(
+            "CLAUDE_STATUS_SPEND_CACHE",
+            home.path().join(".cache").join("claude-status").join("spend.json"),
+        )
         .env("PATH", path)
         .env("CLAUDE_STATUS_SPEND_URL", url)
         .stdin(Stdio::null())
@@ -99,15 +107,24 @@ fn debug_with_path(home: &TempDir, url: &str, path: &str) -> Output {
 }
 
 fn streams(out: &Output) -> (String, String) {
-    (String::from_utf8_lossy(&out.stdout).into_owned(), String::from_utf8_lossy(&out.stderr).into_owned())
+    (
+        String::from_utf8_lossy(&out.stdout).into_owned(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
 }
 
 /// Every branch must satisfy this, which is why it is a helper rather than a
 /// case: the token appears on neither stream, ever.
 fn assert_no_token(out: &Output, branch: &str) {
     let (stdout, stderr) = streams(out);
-    assert!(!stdout.contains(TOKEN), "the token leaked onto stdout in the {branch} branch:\n{stdout}");
-    assert!(!stderr.contains(TOKEN), "the token leaked onto stderr in the {branch} branch:\n{stderr}");
+    assert!(
+        !stdout.contains(TOKEN),
+        "the token leaked onto stdout in the {branch} branch:\n{stdout}"
+    );
+    assert!(
+        !stderr.contains(TOKEN),
+        "the token leaked onto stderr in the {branch} branch:\n{stderr}"
+    );
 }
 
 fn cache_path(home: &TempDir) -> std::path::PathBuf {
@@ -175,7 +192,10 @@ fn the_fetch_report_names_the_trust_root_source() {
         "the report does not say where the trust roots came from:\n{stdout}"
     );
     // The line is only worth anything next to the failure it explains.
-    assert!(stdout.contains("FAILED after"), "the non-TLS peer was not reported as a failure:\n{stdout}");
+    assert!(
+        stdout.contains("FAILED after"),
+        "the non-TLS peer was not reported as a failure:\n{stdout}"
+    );
     assert_no_token(&out, "tls");
 }
 
@@ -192,7 +212,10 @@ fn plain_http_claims_no_trust_root_source() {
     let out = debug(&home, &stub(200, "OK", MODERN));
     let (stdout, _) = streams(&out);
 
-    assert!(stdout.contains("200 in"), "the stub did not answer, so this proves nothing:\n{stdout}");
+    assert!(
+        stdout.contains("200 in"),
+        "the stub did not answer, so this proves nothing:\n{stdout}"
+    );
     assert!(
         !stdout.contains(claude_status::spend::http::ROOT_CERTS),
         "a plain-http fetch verified no certificate, but the report named a trust store:\n{stdout}"
@@ -207,7 +230,10 @@ fn on_an_empty_cache_debug_fetches_and_leaves_one_behind() {
     let out = debug(&home, &stub(200, "OK", MODERN));
     let (stdout, _) = streams(&out);
 
-    assert!(stdout.contains("MISSING — first run"), "it says the cache was absent:\n{stdout}");
+    assert!(
+        stdout.contains("MISSING — first run"),
+        "it says the cache was absent:\n{stdout}"
+    );
     assert!(stdout.contains("200 in"), "it reports the live status:\n{stdout}");
     for gate in ["gate 1", "gate 2", "gate 3", "gate 4"] {
         assert!(stdout.contains(gate), "missing {gate}:\n{stdout}");
@@ -226,7 +252,10 @@ fn a_successful_fetch_under_show_always_will_render() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("will render"), "got:\n{stdout}");
-    assert!(stdout.contains("$75.93/$150"), "the verdict carries the figure:\n{stdout}");
+    assert!(
+        stdout.contains("$75.93/$150"),
+        "the verdict carries the figure:\n{stdout}"
+    );
     assert_no_token(&out, "will-render");
 }
 
@@ -239,7 +268,10 @@ fn gate_four_is_named_when_a_max_seat_is_hidden_under_auto() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("hidden by gate 4"), "got:\n{stdout}");
-    assert!(stdout.contains("$75.93/$150"), "it shows the figure it refused to draw:\n{stdout}");
+    assert!(
+        stdout.contains("$75.93/$150"),
+        "it shows the figure it refused to draw:\n{stdout}"
+    );
     assert!(stdout.contains("max"), "it names the seat:\n{stdout}");
     assert!(stdout.contains("\"always\""), "it names the way out:\n{stdout}");
     assert_no_token(&out, "gate-4");
@@ -263,8 +295,14 @@ fn a_response_with_no_budget_block_says_so_rather_than_blaming_the_token() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("no budget block"), "got:\n{stdout}");
-    assert!(stdout.contains("spend.limit.amount_minor    ✗"), "the ladder is shown:\n{stdout}");
-    assert!(stdout.contains("extra_usage.monthly_limit   ✗"), "both rungs missed:\n{stdout}");
+    assert!(
+        stdout.contains("spend.limit.amount_minor    ✗"),
+        "the ladder is shown:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("extra_usage.monthly_limit   ✗"),
+        "both rungs missed:\n{stdout}"
+    );
     assert_no_token(&out, "no-budget");
 }
 
@@ -276,7 +314,10 @@ fn a_401_blames_the_token_and_names_where_it_came_from() {
 
     assert!(stdout.contains("401"), "the status is reported:\n{stdout}");
     assert!(stdout.contains("expired"), "the verdict names the cause:\n{stdout}");
-    assert!(stdout.contains(".credentials.json"), "and where the token came from:\n{stdout}");
+    assert!(
+        stdout.contains(".credentials.json"),
+        "and where the token came from:\n{stdout}"
+    );
     assert_no_token(&out, "401");
 }
 
@@ -287,7 +328,10 @@ fn a_429_reports_the_backoff_rather_than_a_generic_failure() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("429"), "got:\n{stdout}");
-    assert!(stdout.contains("rate limited"), "the verdict names the cause:\n{stdout}");
+    assert!(
+        stdout.contains("rate limited"),
+        "the verdict names the cause:\n{stdout}"
+    );
     assert_no_token(&out, "429");
 }
 
@@ -298,7 +342,10 @@ fn a_refused_connection_reports_the_transport_error() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("FAILED after"), "got:\n{stdout}");
-    assert!(stdout.contains("the fetch failed"), "the verdict names the cause:\n{stdout}");
+    assert!(
+        stdout.contains("the fetch failed"),
+        "the verdict names the cause:\n{stdout}"
+    );
     assert_no_token(&out, "refused");
 }
 
@@ -322,11 +369,17 @@ fn no_credentials_names_both_places_it_looked() {
     let out = debug_with_path(&dir, CLOSED_PORT_URL, "/nonexistent/claude-status-test-path");
     let (stdout, _) = streams(&out);
 
-    assert!(stdout.contains("creds    NONE"), "both sources must have failed:\n{stdout}");
+    assert!(
+        stdout.contains("creds    NONE"),
+        "both sources must have failed:\n{stdout}"
+    );
     // The point of the test's name: it says *where* it looked, both places.
     assert!(stdout.contains(".credentials.json"), "it names the file:\n{stdout}");
     assert!(stdout.contains("keychain"), "it names the keychain:\n{stdout}");
-    assert!(stdout.contains("not attempted"), "no credentials means no fetch:\n{stdout}");
+    assert!(
+        stdout.contains("not attempted"),
+        "no credentials means no fetch:\n{stdout}"
+    );
     assert!(stdout.contains("VERDICT"), "it still ends in a verdict:\n{stdout}");
     assert_no_token(&out, "no-credentials");
 }
@@ -347,7 +400,10 @@ fn a_held_lock_is_reported_rather_than_waited_on() {
     let (stdout, _) = streams(&out);
 
     assert!(stdout.contains("HELD"), "the lock is reported:\n{stdout}");
-    assert!(stdout.contains("already running"), "and the verdict explains it:\n{stdout}");
+    assert!(
+        stdout.contains("already running"),
+        "and the verdict explains it:\n{stdout}"
+    );
     assert!(started.elapsed().as_secs() < 30, "it did not block on the holder");
     assert!(!cache.exists(), "and it did not fetch");
     assert_no_token(&out, "locked");
@@ -378,9 +434,18 @@ fn an_unwritable_cache_directory_is_reported_as_a_lock_that_could_not_be_created
     // Scoped to the lock row. A bare `contains("unreadable")` over the whole
     // report matches the CLAUDE WIRING line — `settings.json is missing or
     // unreadable` — which is a different and entirely correct use of the word.
-    let lock_line = stdout.lines().find(|l| l.trim_start().starts_with("lock")).expect("the lock stage is reported");
-    assert!(lock_line.contains("could not be created or read"), "the lock row says what happened: {lock_line:?}");
-    assert!(!lock_line.contains("unreadable"), "the old wording sent users hunting a stale lock: {lock_line:?}");
+    let lock_line = stdout
+        .lines()
+        .find(|l| l.trim_start().starts_with("lock"))
+        .expect("the lock stage is reported");
+    assert!(
+        lock_line.contains("could not be created or read"),
+        "the lock row says what happened: {lock_line:?}"
+    );
+    assert!(
+        !lock_line.contains("unreadable"),
+        "the old wording sent users hunting a stale lock: {lock_line:?}"
+    );
     assert!(
         stdout.contains("directory exists and is writable"),
         "and the verdict names the thing to check — the point of the rewording:\n{stdout}",
@@ -399,6 +464,9 @@ fn debug_bypasses_the_sixty_second_dedupe() {
 
     let second = debug(&home, &url);
     let (stdout, _) = streams(&second);
-    assert!(stdout.contains("200 in"), "the second fetched too, seconds later:\n{stdout}");
+    assert!(
+        stdout.contains("200 in"),
+        "the second fetched too, seconds later:\n{stdout}"
+    );
     assert_no_token(&second, "dedupe-bypass");
 }

@@ -36,7 +36,12 @@ use crate::config::Config;
 /// The shipped caps, as percentages. The embedded layer carries these too — the
 /// constant is the fallback for a `caps` block that is absent or malformed, so
 /// a broken config file behaves like one that was never written.
-pub const DEFAULTS: Caps = Caps { context: 65, five_hour: 95, seven_day: 98, spend: 90 };
+pub const DEFAULTS: Caps = Caps {
+    context: 65,
+    five_hour: 95,
+    seven_day: 98,
+    spend: 90,
+};
 
 /// The thresholds a breach is measured against, as percentages. `-1` switches
 /// that one cap off; see [`crate::caps::level`].
@@ -60,19 +65,33 @@ pub const DEFAULTS: Caps = Caps { context: 65, five_hour: 95, seven_day: 98, spe
 #[serde(rename_all = "camelCase")]
 pub struct Caps {
     #[cfg_attr(feature = "schema", schemars(range(min = -1, max = 100)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Percent of the context window. Default 65. -1 disables."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Percent of the context window. Default 65. -1 disables.")
+    )]
     pub context: i32,
     #[cfg_attr(feature = "schema", schemars(range(min = -1, max = 100)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Percent of the 5-hour rate-limit window. Default 95. -1 disables."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Percent of the 5-hour rate-limit window. Default 95. -1 disables.")
+    )]
     pub five_hour: i32,
     #[cfg_attr(feature = "schema", schemars(range(min = -1, max = 100)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Percent of the 7-day rate-limit window. Default 98. -1 disables."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Percent of the 7-day rate-limit window. Default 98. -1 disables.")
+    )]
     pub seven_day: i32,
     /// The monthly budget cap, also a percentage — not an amount. A budget is
     /// an account-level figure in the account's own currency; a percentage is
     /// the only form that means the same thing on every seat.
     #[cfg_attr(feature = "schema", schemars(range(min = -1, max = 100)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Percent of the account's monthly budget. Default 90. -1 disables. Only ever breaches on a seat that has a budget block — team and enterprise — and the figure comes from the spend cache the refresh child maintains, never from a fetch on the hook path. Checked before the other three, because a budget does not reset on a timer."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Percent of the account's monthly budget. Default 90. -1 disables. Only ever breaches on a seat that has a budget block — team and enterprise — and the figure comes from the spend cache the refresh child maintains, never from a fetch on the hook path. Checked before the other three, because a budget does not reset on a timer."
+        )
+    )]
     pub spend: i32,
 }
 
@@ -150,7 +169,15 @@ mod tests {
         let caps = caps_from(json!({
             "caps": { "context": 50, "fiveHour": 85, "sevenDay": 70, "spend": 60 },
         }));
-        assert_eq!(caps, Caps { context: 50, five_hour: 85, seven_day: 70, spend: 60 });
+        assert_eq!(
+            caps,
+            Caps {
+                context: 50,
+                five_hour: 85,
+                seven_day: 70,
+                spend: 60
+            }
+        );
     }
 
     #[test]

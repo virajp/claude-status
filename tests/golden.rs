@@ -34,7 +34,10 @@ fn with_layout(lines: serde_json::Value) -> serde_json::Value {
 }
 
 fn golden_path(name: &str) -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden").join(format!("{name}.txt"))
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("golden")
+        .join(format!("{name}.txt"))
 }
 
 /// Compares a render against its golden, or rewrites it under `UPDATE_GOLDEN=1`.
@@ -47,8 +50,12 @@ fn assert_golden(name: &str, actual: &str) {
         return;
     }
 
-    let expected = std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("missing golden {}: {e}\nrun UPDATE_GOLDEN=1 cargo test --test golden", path.display()));
+    let expected = std::fs::read_to_string(&path).unwrap_or_else(|e| {
+        panic!(
+            "missing golden {}: {e}\nrun UPDATE_GOLDEN=1 cargo test --test golden",
+            path.display()
+        )
+    });
 
     // Escaped on both sides, so a failure shows `\u{1b}[48;2;69;133;136m`
     // rather than invisible bytes.
@@ -76,15 +83,24 @@ fn fixture_facts() -> MainFacts {
         ctx_pct: Some(26.0),
         ctx_size: Some(1_000_000.0),
         ctx_used: Some(259_000.0),
-        five_hour: RateLimit { used_pct: Some(7.0), resets_at: Some(json!(1_774_200_000i64)) },
-        seven_day: RateLimit { used_pct: Some(1.0), resets_at: Some(json!(1_774_600_000i64)) },
+        five_hour: RateLimit {
+            used_pct: Some(7.0),
+            resets_at: Some(json!(1_774_200_000i64)),
+        },
+        seven_day: RateLimit {
+            used_pct: Some(1.0),
+            resets_at: Some(json!(1_774_600_000i64)),
+        },
         ..Default::default()
     }
 }
 
 #[test]
 fn the_reference_fixture_renders() {
-    let git = GitFacts { branch: Some("main".into()), ..Default::default() };
+    let git = GitFacts {
+        branch: Some("main".into()),
+        ..Default::default()
+    };
     assert_golden("fixture", &render_bar(&fixture_facts(), &git, &config(), None, None));
 }
 
@@ -92,8 +108,14 @@ fn the_reference_fixture_renders() {
 fn a_cold_start_with_no_payload_still_draws_a_full_bar() {
     // Deviation from the JS, which rendered blank without a config file: the
     // embedded defaults layer means a cold machine gets a real bar.
-    let facts = MainFacts { now_ms: PINNED_NOW, ..Default::default() };
-    assert_golden("cold_start", &render_bar(&facts, &GitFacts::default(), &config(), None, None));
+    let facts = MainFacts {
+        now_ms: PINNED_NOW,
+        ..Default::default()
+    };
+    assert_golden(
+        "cold_start",
+        &render_bar(&facts, &GitFacts::default(), &config(), None, None),
+    );
 }
 
 #[test]
@@ -114,7 +136,10 @@ fn adjacent_same_background_segments_take_the_thin_seam() {
     // `model` and `rl5h` are both blue, but the shipped layout never puts them
     // side by side, so the default bar never exercises this branch.
     let config = Config::new(with_layout(json!([["model", "rl5h", "context"]])));
-    assert_golden("thin_seam", &render_bar(&fixture_facts(), &GitFacts::default(), &config, None, None));
+    assert_golden(
+        "thin_seam",
+        &render_bar(&fixture_facts(), &GitFacts::default(), &config, None, None),
+    );
 }
 
 #[test]
@@ -124,7 +149,10 @@ fn the_spend_segment_renders_when_every_gate_passes() {
     // other segment.
     let config = Config::new(with_layout(json!([["model", "spend", "cost"]])));
     let spend = "\u{f155} $75.93/$150 (51%)";
-    assert_golden("spend", &render_bar(&fixture_facts(), &GitFacts::default(), &config, Some(spend), None));
+    assert_golden(
+        "spend",
+        &render_bar(&fixture_facts(), &GitFacts::default(), &config, Some(spend), None),
+    );
 }
 
 #[test]
@@ -132,7 +160,10 @@ fn the_per_model_windows_render_beside_the_seven_day_one() {
     // Same seam as spend: the text arrives pre-resolved from the cache.
     let config = Config::new(with_layout(json!([["rl7d", "rl7dm"]])));
     let models = "Fable 12% · Opus 40%";
-    assert_golden("rl7dm", &render_bar(&fixture_facts(), &GitFacts::default(), &config, None, Some(models)));
+    assert_golden(
+        "rl7dm",
+        &render_bar(&fixture_facts(), &GitFacts::default(), &config, None, Some(models)),
+    );
 }
 
 /// The reference subagent payload — `tests/fixtures/subagent.json` — with the panel-wide model
@@ -155,7 +186,10 @@ fn subagent_fixture() -> serde_json::Value {
 
 #[test]
 fn the_subagent_fixture_renders_one_ndjson_row() {
-    assert_golden("subagent", &render_panel(&subagent_fixture(), &config(), PINNED_NOW, None));
+    assert_golden(
+        "subagent",
+        &render_panel(&subagent_fixture(), &config(), PINNED_NOW, None),
+    );
 }
 
 #[test]
@@ -187,7 +221,9 @@ fn every_golden_is_free_of_stray_control_characters() {
     // golden added after the list was written was never checked. A hand-kept
     // list of files that already exist on disk is a list that goes stale in one
     // direction only — silently, and towards less coverage.
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests").join("golden");
+    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join("golden");
     let mut names: Vec<String> = std::fs::read_dir(&dir)
         .expect("the golden directory exists")
         .filter_map(Result::ok)
@@ -198,14 +234,25 @@ fn every_golden_is_free_of_stray_control_characters() {
     names.sort();
 
     // A scan of nothing passes. This repo has shipped that twice.
-    assert!(names.len() >= 8, "found {} goldens — the scan below would be near-vacuous: {names:?}", names.len());
+    assert!(
+        names.len() >= 8,
+        "found {} goldens — the scan below would be near-vacuous: {names:?}",
+        names.len()
+    );
 
     for name in &names {
         let body = std::fs::read_to_string(golden_path(name)).expect("golden exists");
         for ch in body.chars() {
             let ok = ch == '\u{1b}' || ch == '\n' || !ch.is_control();
-            assert!(ok, "golden {name} holds a stray control character {:?}", ch.escape_debug().to_string());
+            assert!(
+                ok,
+                "golden {name} holds a stray control character {:?}",
+                ch.escape_debug().to_string()
+            );
         }
-        assert!(!body.ends_with('\n'), "golden {name} has a trailing newline the renderer does not emit");
+        assert!(
+            !body.ends_with('\n'),
+            "golden {name} has a trailing newline the renderer does not emit"
+        );
     }
 }

@@ -185,7 +185,10 @@ mod tests {
     use super::*;
 
     fn usage_at(spend_pct: Option<f64>) -> Usage {
-        Usage { spend_pct, ..Default::default() }
+        Usage {
+            spend_pct,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -193,13 +196,19 @@ mod tests {
         // Most seats have no budget block at all. `None` must not read as 0%,
         // and must not read as breaching either.
         let caps = Caps { spend: 0, ..DEFAULTS };
-        assert!(level(&usage_at(None), &caps, 0).is_none(), "a cap of 0 with no figure still cannot fire");
+        assert!(
+            level(&usage_at(None), &caps, 0).is_none(),
+            "a cap of 0 with no figure still cannot fire"
+        );
     }
 
     #[test]
     fn the_spend_cap_fires_above_its_threshold_and_not_at_it() {
         let caps = Caps { spend: 90, ..DEFAULTS };
-        assert!(level(&usage_at(Some(90.0)), &caps, 0).is_none(), "exactly at the cap does not fire");
+        assert!(
+            level(&usage_at(Some(90.0)), &caps, 0).is_none(),
+            "exactly at the cap does not fire"
+        );
 
         let (lvl, directive) = level(&usage_at(Some(91.0)), &caps, 0).expect("91% is over 90%");
         assert_eq!(lvl, 4, "spend is the highest level");
@@ -210,8 +219,18 @@ mod tests {
     #[test]
     fn spend_outranks_the_windows_that_reset_themselves() {
         // Both breached; spend wins, because a budget does not empty on a timer.
-        let caps = Caps { context: 65, five_hour: 90, seven_day: 80, spend: 90 };
-        let usage = Usage { seven_day_pct: 99.0, ctx_pct: 99.0, spend_pct: Some(99.0), ..Default::default() };
+        let caps = Caps {
+            context: 65,
+            five_hour: 90,
+            seven_day: 80,
+            spend: 90,
+        };
+        let usage = Usage {
+            seven_day_pct: 99.0,
+            ctx_pct: 99.0,
+            spend_pct: Some(99.0),
+            ..Default::default()
+        };
         let (lvl, directive) = level(&usage, &caps, 0).expect("something breached");
         assert_eq!(lvl, 4);
         assert!(directive.contains("SPEND CAP"), "{directive}");
@@ -220,13 +239,26 @@ mod tests {
     #[test]
     fn the_budget_percentage_is_derived_when_the_endpoint_omits_one() {
         use crate::spend::extract::Spend;
-        let derived = Spend { used_minor: 4500.0, limit_minor: 5000.0, exponent: 2, percent: None, enabled: None };
+        let derived = Spend {
+            used_minor: 4500.0,
+            limit_minor: 5000.0,
+            exponent: 2,
+            percent: None,
+            enabled: None,
+        };
         assert_eq!(percent_of(&derived), Some(90.0));
 
-        let given = Spend { percent: Some(12.5), ..derived.clone() };
+        let given = Spend {
+            percent: Some(12.5),
+            ..derived.clone()
+        };
         assert_eq!(percent_of(&given), Some(12.5), "the endpoint's own figure wins");
 
-        let zero_limit = Spend { limit_minor: 0.0, percent: None, ..derived };
+        let zero_limit = Spend {
+            limit_minor: 0.0,
+            percent: None,
+            ..derived
+        };
         assert_eq!(percent_of(&zero_limit), None, "no division by zero");
     }
 
@@ -237,7 +269,12 @@ mod tests {
     }
 
     fn usage(ctx: f64, five: f64, seven: f64) -> Usage {
-        Usage { ctx_pct: ctx, five_hour_pct: five, seven_day_pct: seven, ..Default::default() }
+        Usage {
+            ctx_pct: ctx,
+            five_hour_pct: five,
+            seven_day_pct: seven,
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -263,9 +300,17 @@ mod tests {
 
     #[test]
     fn a_cap_of_minus_one_never_fires() {
-        let off = Caps { context: -1, five_hour: -1, seven_day: -1, spend: -1 };
+        let off = Caps {
+            context: -1,
+            five_hour: -1,
+            seven_day: -1,
+            spend: -1,
+        };
         assert!(level(&usage(100.0, 100.0, 100.0), &off, NOW).is_none());
-        let usage = Usage { spend_pct: Some(100.0), ..usage(100.0, 100.0, 100.0) };
+        let usage = Usage {
+            spend_pct: Some(100.0),
+            ..usage(100.0, 100.0, 100.0)
+        };
         assert!(level(&usage, &off, NOW).is_none());
     }
 
@@ -277,7 +322,10 @@ mod tests {
 
     #[test]
     fn a_tightened_cap_fires_where_the_shipped_one_would_not() {
-        let tight = Caps { context: 50, ..DEFAULTS };
+        let tight = Caps {
+            context: 50,
+            ..DEFAULTS
+        };
         assert!(level(&usage(55.0, 0.0, 0.0), &caps(), NOW).is_none());
         assert_eq!(level(&usage(55.0, 0.0, 0.0), &tight, NOW).unwrap().0, 1);
     }
@@ -298,12 +346,19 @@ mod tests {
         assert!(seven.contains("resets in 2d0h"), "{seven}");
         assert!(seven.contains("vwf:handoff") && seven.contains("/vwf:recall next"));
 
-        let five_only = Usage { seven_day_pct: 0.0, ..usage.clone() };
+        let five_only = Usage {
+            seven_day_pct: 0.0,
+            ..usage.clone()
+        };
         let (_, five) = level(&five_only, &caps(), NOW).unwrap();
         assert!(five.contains("97%") && five.contains("cap 95%"), "{five}");
         assert!(five.contains("resets in 1h0m"), "{five}");
 
-        let ctx_only = Usage { seven_day_pct: 0.0, five_hour_pct: 0.0, ..usage };
+        let ctx_only = Usage {
+            seven_day_pct: 0.0,
+            five_hour_pct: 0.0,
+            ..usage
+        };
         let (_, ctx) = level(&ctx_only, &caps(), NOW).unwrap();
         assert!(ctx.contains("70%") && ctx.contains("cap 65%"), "{ctx}");
         assert!(ctx.contains("/clear") && ctx.contains("/vwf:recall next"), "{ctx}");
@@ -313,7 +368,10 @@ mod tests {
     fn no_directive_points_at_the_stale_handoff_path() {
         // The reference says `docs/handoffs/next.md`; the skill writes
         // `docs/memory/handoff/next.md`.
-        for level_ in [level(&usage(0.0, 0.0, 99.0), &caps(), NOW), level(&usage(70.0, 0.0, 0.0), &caps(), NOW)] {
+        for level_ in [
+            level(&usage(0.0, 0.0, 99.0), &caps(), NOW),
+            level(&usage(70.0, 0.0, 0.0), &caps(), NOW),
+        ] {
             let directive = level_.unwrap().1;
             assert!(!directive.contains("docs/handoffs/"), "stale path: {directive}");
             assert!(directive.contains(HANDOFF_PATH) || !directive.contains("handoff to mempalace"));

@@ -30,11 +30,17 @@ pub enum Outcome {
     /// No budget block on this account — a valid answer, cached as `null`.
     NoBudget,
     Unauthorized,
-    RateLimited { backoff_until: i64 },
+    RateLimited {
+        backoff_until: i64,
+    },
     NoCredentials,
-    Failed { reason: String },
+    Failed {
+        reason: String,
+    },
     /// Another refresh holds the lock.
-    Locked { holder_age_secs: u64 },
+    Locked {
+        holder_age_secs: u64,
+    },
     /// A sibling wrote the cache moments ago.
     Deduped,
     LockUnavailable,
@@ -99,7 +105,9 @@ pub fn run_reported(cache_path: &Path, refresh_minutes: f64, now_ms: i64, bypass
     let _guard = match lock::acquire(cache_path) {
         Acquired::Held(guard) => guard,
         Acquired::Contended { holder_age } => {
-            report.outcome = Outcome::Locked { holder_age_secs: holder_age.as_secs() };
+            report.outcome = Outcome::Locked {
+                holder_age_secs: holder_age.as_secs(),
+            };
             return finish(report, started);
         }
         Acquired::Indeterminate => return finish(report, started),
@@ -138,16 +146,23 @@ pub fn run_reported(cache_path: &Path, refresh_minutes: f64, now_ms: i64, bypass
             report.body = Some(parsed);
 
             // Only the 200 branch writes a zero backoff and clears failures.
-            let _ = cache::write_to(cache_path, &SpendCache {
-                ts: now_ms,
-                plan: credentials.plan.clone().or_else(|| previous.and_then(|p| p.plan)),
-                failures: 0,
-                backoff_until: 0,
-                data,
-                models,
-            });
+            let _ = cache::write_to(
+                cache_path,
+                &SpendCache {
+                    ts: now_ms,
+                    plan: credentials.plan.clone().or_else(|| previous.and_then(|p| p.plan)),
+                    failures: 0,
+                    backoff_until: 0,
+                    data,
+                    models,
+                },
+            );
 
-            report.outcome = if had_budget { Outcome::Updated } else { Outcome::NoBudget };
+            report.outcome = if had_budget {
+                Outcome::Updated
+            } else {
+                Outcome::NoBudget
+            };
         }
 
         http::Response::RateLimited => {
@@ -158,7 +173,13 @@ pub fn run_reported(cache_path: &Path, refresh_minutes: f64, now_ms: i64, bypass
             let backoff = backoff_for(refresh_minutes, failures);
             let backoff_until = now_ms + backoff;
 
-            write_failure(cache_path, previous.as_ref(), Some(&credentials), now_ms, Some(backoff_until));
+            write_failure(
+                cache_path,
+                previous.as_ref(),
+                Some(&credentials),
+                now_ms,
+                Some(backoff_until),
+            );
             report.outcome = Outcome::RateLimited { backoff_until };
         }
 
@@ -177,7 +198,9 @@ pub fn run_reported(cache_path: &Path, refresh_minutes: f64, now_ms: i64, bypass
         http::Response::Unexpected(status) => {
             report.status = Some(status);
             write_failure(cache_path, previous.as_ref(), Some(&credentials), now_ms, None);
-            report.outcome = Outcome::Failed { reason: format!("HTTP {status}") };
+            report.outcome = Outcome::Failed {
+                reason: format!("HTTP {status}"),
+            };
         }
     }
 
@@ -197,16 +220,21 @@ fn write_failure(
     now_ms: i64,
     backoff_until: Option<i64>,
 ) {
-    let _ = cache::write_to(cache_path, &SpendCache {
-        ts: now_ms,
-        // The plan is refreshed even on failure: from the credentials when
-        // they were found, else whatever the cache already knew.
-        plan: credentials.and_then(|c| c.plan.clone()).or_else(|| previous.and_then(|p| p.plan.clone())),
-        failures: previous.map_or(0, |p| p.failures) + 1,
-        backoff_until: backoff_until.unwrap_or(0),
-        data: previous.and_then(|p| p.data.clone()),
-        models: previous.map(|p| p.models.clone()).unwrap_or_default(),
-    });
+    let _ = cache::write_to(
+        cache_path,
+        &SpendCache {
+            ts: now_ms,
+            // The plan is refreshed even on failure: from the credentials when
+            // they were found, else whatever the cache already knew.
+            plan: credentials
+                .and_then(|c| c.plan.clone())
+                .or_else(|| previous.and_then(|p| p.plan.clone())),
+            failures: previous.map_or(0, |p| p.failures) + 1,
+            backoff_until: backoff_until.unwrap_or(0),
+            data: previous.and_then(|p| p.data.clone()),
+            models: previous.map(|p| p.models.clone()).unwrap_or_default(),
+        },
+    );
 }
 
 /// `refreshMinutes × 2^failures`, capped at six hours.
@@ -276,8 +304,14 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("spend.json");
 
-        let backed_off =
-            SpendCache { ts: 1000, plan: None, failures: 1, backoff_until: 9_999_999, data: None, models: vec![] };
+        let backed_off = SpendCache {
+            ts: 1000,
+            plan: None,
+            failures: 1,
+            backoff_until: 9_999_999,
+            data: None,
+            models: vec![],
+        };
         cache::write_to(&path, &backed_off).unwrap();
 
         write_failure(&path, Some(&backed_off), None, 2000, None);
@@ -302,8 +336,18 @@ mod tests {
     fn a_recent_sibling_write_dedupes() {
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("spend.json");
-        cache::write_to(&path, &SpendCache { ts: 100_000, plan: None, failures: 0, backoff_until: 0, data: None, models: vec![] })
-            .unwrap();
+        cache::write_to(
+            &path,
+            &SpendCache {
+                ts: 100_000,
+                plan: None,
+                failures: 0,
+                backoff_until: 0,
+                data: None,
+                models: vec![],
+            },
+        )
+        .unwrap();
 
         // 30 seconds later: inside the window.
         assert_eq!(run(&path, 15.0, 130_000, false), Outcome::Deduped);
@@ -341,8 +385,18 @@ mod tests {
 
         let dir = tempfile::TempDir::new().unwrap();
         let path = dir.path().join("spend.json");
-        cache::write_to(&path, &SpendCache { ts: 100_000, plan: None, failures: 0, backoff_until: 0, data: None, models: vec![] })
-            .unwrap();
+        cache::write_to(
+            &path,
+            &SpendCache {
+                ts: 100_000,
+                plan: None,
+                failures: 0,
+                backoff_until: 0,
+                data: None,
+                models: vec![],
+            },
+        )
+        .unwrap();
 
         // Same instant, but bypassing: it gets as far as looking for
         // credentials rather than returning Deduped.

@@ -263,7 +263,10 @@ mod tests {
         // reusing the bar's helper here would be a silent behaviour change.
         let at = json!((NOW + 4 * 3_600_000 + 6 * 60_000) / 1000);
         assert_eq!(human_caps_in(Some(&at), NOW), "4h6m");
-        assert_eq!(human_reset_in(Some(NOW + 4 * 3_600_000 + 6 * 60_000), NOW).as_deref(), Some("4h06m"));
+        assert_eq!(
+            human_reset_in(Some(NOW + 4 * 3_600_000 + 6 * 60_000), NOW).as_deref(),
+            Some("4h06m")
+        );
     }
 
     #[test]
@@ -320,7 +323,11 @@ mod tests {
 
     #[test]
     fn human_tokens_boundaries() {
-        assert_eq!(human_tokens(Some(999_999.0)), "1000k", "not \"1M\" — the threshold is on the raw value");
+        assert_eq!(
+            human_tokens(Some(999_999.0)),
+            "1000k",
+            "not \"1M\" — the threshold is on the raw value"
+        );
         assert_eq!(human_tokens(Some(1_000_000.0)), "1M");
         assert_eq!(human_tokens(Some(1_250_000.0)), "1.3M");
         assert_eq!(human_tokens(Some(1_234_567.0)), "1.2M");
@@ -352,11 +359,19 @@ mod tests {
         assert_eq!(at(-60).as_deref(), Some("now"), "already past");
         assert_eq!(at(4 * 3600 + 36 * 60).as_deref(), Some("4h36m"));
         assert_eq!(at(3600 + 6 * 60).as_deref(), Some("1h06m"), "minutes pad, hours do not");
-        assert_eq!(at(5 * 60).as_deref(), Some("5m"), "minutes are unpadded in the minutes branch");
+        assert_eq!(
+            at(5 * 60).as_deref(),
+            Some("5m"),
+            "minutes are unpadded in the minutes branch"
+        );
         assert_eq!(at(45).as_deref(), Some("0m"), "seconds never appear");
         assert_eq!(at(5 * 86_400).as_deref(), Some("5d0h"), "the days branch drops minutes");
         assert_eq!(at(5 * 86_400 + 2 * 3600 + 59 * 60).as_deref(), Some("5d2h"));
-        assert_eq!(human_reset_in(None, NOW), None, "an unparseable timestamp omits the reset half");
+        assert_eq!(
+            human_reset_in(None, NOW),
+            None,
+            "an unparseable timestamp omits the reset half"
+        );
     }
 
     #[test]

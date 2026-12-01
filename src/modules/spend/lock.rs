@@ -46,7 +46,9 @@ pub fn acquire(cache_path: &Path) -> Acquired {
 
     // It exists. Whether it is alive is a question about its age.
     let Ok(age) = std::fs::metadata(&path).and_then(|m| m.modified()).and_then(|t| {
-        SystemTime::now().duration_since(t).map_err(|_| std::io::Error::other("lock is in the future"))
+        SystemTime::now()
+            .duration_since(t)
+            .map_err(|_| std::io::Error::other("lock is in the future"))
     }) else {
         return Acquired::Indeterminate;
     };
@@ -83,7 +85,9 @@ mod tests {
         let path = lock_path(&cache);
 
         {
-            let Acquired::Held(_guard) = acquire(&cache) else { panic!("should have been acquired") };
+            let Acquired::Held(_guard) = acquire(&cache) else {
+                panic!("should have been acquired")
+            };
             assert!(path.exists(), "the lock exists while held");
         }
         assert!(!path.exists(), "and is unlinked on drop");
@@ -112,7 +116,10 @@ mod tests {
         let old = SystemTime::now() - Duration::from_secs(180);
         filetime_set(&path, old);
 
-        assert!(matches!(acquire(&cache), Acquired::Held(_)), "a dead holder's lock is taken over");
+        assert!(
+            matches!(acquire(&cache), Acquired::Held(_)),
+            "a dead holder's lock is taken over"
+        );
     }
 
     #[test]
@@ -122,7 +129,9 @@ mod tests {
         let path = lock_path(&cache);
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let Acquired::Held(_guard) = acquire(&cache) else { panic!("not acquired") };
+            let Acquired::Held(_guard) = acquire(&cache) else {
+                panic!("not acquired")
+            };
             panic!("boom");
         }));
 

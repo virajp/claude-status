@@ -2,7 +2,7 @@
 # file: the sync writes it only when it is missing, and the next sync keeps it.
 
 [settings]
-raw                  = true
+raw = true
 status.missing_tools = "always"
 
 [tools]

@@ -157,7 +157,12 @@ pub fn parse<I: IntoIterator<Item = OsString>>(args: I, stdin_is_tty: bool) -> C
         Mode::MissingFlag
     };
 
-    Cli { mode, doctor, dry_run, unknown }
+    Cli {
+        mode,
+        doctor,
+        dry_run,
+        unknown,
+    }
 }
 
 #[cfg(test)]
@@ -165,13 +170,22 @@ mod tests {
     use super::*;
 
     fn parse_args(args: &[&str], tty: bool) -> Cli {
-        parse(std::iter::once("claude-status").chain(args.iter().copied()).map(OsString::from), tty)
+        parse(
+            std::iter::once("claude-status")
+                .chain(args.iter().copied())
+                .map(OsString::from),
+            tty,
+        )
     }
 
     #[test]
     fn version_wins_over_everything() {
-        for args in [&["--version"][..], &["--version", "--doctor"], &["--statusline", "--version"], &["--version", "--help"]]
-        {
+        for args in [
+            &["--version"][..],
+            &["--version", "--doctor"],
+            &["--statusline", "--version"],
+            &["--version", "--help"],
+        ] {
             assert_eq!(parse_args(args, false).mode, Mode::Version, "{args:?}");
         }
     }
@@ -229,10 +243,18 @@ mod tests {
         let alone = parse_args(&["--debug"], false);
         assert!(!alone.doctor, "--debug must not still select the report");
         assert_eq!(alone.mode, Mode::MissingFlag, "it selects no mode of its own");
-        assert_eq!(alone.unknown, ["--debug"], "and it is collected, so `app::report_unknown` can name it");
+        assert_eq!(
+            alone.unknown,
+            ["--debug"],
+            "and it is collected, so `app::report_unknown` can name it"
+        );
 
         let modifier = parse_args(&["--statusline", "--debug"], false);
-        assert_eq!(modifier.mode, Mode::Statusline, "invariant 3: a stray token still may not cost a bar");
+        assert_eq!(
+            modifier.mode,
+            Mode::Statusline,
+            "invariant 3: a stray token still may not cost a bar"
+        );
         assert!(!modifier.doctor, "--debug must not still turn narration on");
         assert_eq!(modifier.unknown, ["--debug"]);
     }
@@ -243,11 +265,17 @@ mod tests {
     /// this is the one test that wants it to.
     #[test]
     fn help_records_that_doctor_was_previously_called_debug() {
-        assert!(HELP.contains("--debug"), "the old name is not written down anywhere in the binary");
+        assert!(
+            HELP.contains("--debug"),
+            "the old name is not written down anywhere in the binary"
+        );
         // One parenthetical beside the new name, not a section. The reader who
         // needs this is scanning for `--doctor` and recognising the old word
         // next to it; anyone wanting the reasoning has the website.
-        assert!(HELP.contains("--doctor    (earlier flag was --debug)"), "the note is not beside the flag it explains");
+        assert!(
+            HELP.contains("--doctor    (earlier flag was --debug)"),
+            "the note is not beside the flag it explains"
+        );
     }
 
     #[test]
@@ -304,9 +332,15 @@ mod tests {
         // nothing, because it was built for a child whose stdio is /dev/null.
         // `--doctor` is the one that forces a fetch and shows the answer.
         for wired in ["--statusline", "--subagent", "--caps-hook", "--refresh"] {
-            assert!(!HELP.contains(wired), "{wired} is back in HELP — the tool calls it, the user does not");
+            assert!(
+                !HELP.contains(wired),
+                "{wired} is back in HELP — the tool calls it, the user does not"
+            );
         }
-        assert!(MISSING_FLAG.contains("--statusline"), "and the line that DOES need to name one no longer does");
+        assert!(
+            MISSING_FLAG.contains("--statusline"),
+            "and the line that DOES need to name one no longer does"
+        );
 
         // Everything cut has to have somewhere to have gone.
         assert!(HELP.contains("https://claude-status.virajp.dev"), "the website URL");
@@ -337,7 +371,10 @@ mod tests {
 
     #[test]
     fn an_unrecognised_flag_does_not_derail_a_surface_flag() {
-        assert_eq!(parse_args(&["--statusline", "--nonsense"], false).mode, Mode::Statusline);
+        assert_eq!(
+            parse_args(&["--statusline", "--nonsense"], false).mode,
+            Mode::Statusline
+        );
         assert_eq!(parse_args(&["--nonsense"], false).mode, Mode::MissingFlag);
     }
 
@@ -348,19 +385,31 @@ mod tests {
     #[test]
     fn unrecognised_arguments_are_collected_in_order_and_named() {
         let cli = parse_args(&["--configure", "--dry-runn", "-n"], false);
-        assert_eq!(cli.mode, Mode::Configure, "the mode still resolves — the caller decides what to do");
+        assert_eq!(
+            cli.mode,
+            Mode::Configure,
+            "the mode still resolves — the caller decides what to do"
+        );
         assert!(!cli.dry_run, "and `--dry-runn` did NOT turn the dry run on");
         assert_eq!(cli.unknown, ["--dry-runn", "-n"]);
 
         // Every recognised token, in every combination, leaves it empty.
-        for args in [&["--statusline", "--doctor"][..], &["--configure", "--dry-run"], &["--version"], &["-h"]] {
+        for args in [
+            &["--statusline", "--doctor"][..],
+            &["--configure", "--dry-run"],
+            &["--version"],
+            &["-h"],
+        ] {
             assert!(parse_args(args, false).unknown.is_empty(), "{args:?}");
         }
     }
 
     #[test]
     fn the_first_surface_flag_wins() {
-        assert_eq!(parse_args(&["--statusline", "--subagent"], false).mode, Mode::Statusline);
+        assert_eq!(
+            parse_args(&["--statusline", "--subagent"], false).mode,
+            Mode::Statusline
+        );
         assert_eq!(parse_args(&["--subagent", "--statusline"], false).mode, Mode::Subagent);
     }
 
@@ -375,7 +424,9 @@ mod tests {
         let parts: Vec<&str> = VERSION.split('.').collect();
         assert_eq!(parts.len(), 3, "the version must be bare semver: {VERSION}");
         assert!(
-            parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())),
+            parts
+                .iter()
+                .all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit())),
             "the version must carry no prefix or suffix: {VERSION}"
         );
     }

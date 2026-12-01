@@ -110,7 +110,10 @@ pub fn fetch(url: &str, token: &str) -> Response {
     // covered differently: they pass the endpoint as an environment variable on
     // the command they build.
     #[cfg(test)]
-    assert_ne!(url, DEFAULT_URL, "a test reached the real spend endpoint — pin ${URL_ENV}");
+    assert_ne!(
+        url, DEFAULT_URL,
+        "a test reached the real spend endpoint — pin ${URL_ENV}"
+    );
 
     let result = agent()
         .get(url)

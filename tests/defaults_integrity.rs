@@ -20,13 +20,17 @@ fn defaults() -> Value {
 fn at<'a>(v: &'a Value, path: &str) -> &'a Value {
     let mut cur = v;
     for key in path.split('.') {
-        cur = cur.get(key).unwrap_or_else(|| panic!("defaults asset is missing `{path}` (at `{key}`)"));
+        cur = cur
+            .get(key)
+            .unwrap_or_else(|| panic!("defaults asset is missing `{path}` (at `{key}`)"));
     }
     cur
 }
 
 fn str_at<'a>(v: &'a Value, path: &str) -> &'a str {
-    at(v, path).as_str().unwrap_or_else(|| panic!("`{path}` is not a string"))
+    at(v, path)
+        .as_str()
+        .unwrap_or_else(|| panic!("`{path}` is not a string"))
 }
 
 /// Every glyph in the asset, keyed by its config path, with the value written
@@ -110,10 +114,15 @@ fn the_asset_carries_no_symbol_the_table_does_not_cover() {
     let d = defaults();
     let covered = |path: &str| GLYPHS.iter().any(|(p, _)| *p == path);
     for group in ["symbols", "typeSymbols"] {
-        let obj = at(&d, group).as_object().unwrap_or_else(|| panic!("`{group}` is not an object"));
+        let obj = at(&d, group)
+            .as_object()
+            .unwrap_or_else(|| panic!("`{group}` is not an object"));
         for key in obj.keys() {
             let path = format!("{group}.{key}");
-            assert!(covered(&path), "`{path}` is in the asset but not in the codepoint table");
+            assert!(
+                covered(&path),
+                "`{path}` is in the asset but not in the codepoint table"
+            );
         }
     }
 }
@@ -129,7 +138,10 @@ fn the_palette_is_the_gruvbox_ten() {
             .as_array()
             .unwrap_or_else(|| panic!("`palette.{name}` is not an array"))
             .iter()
-            .map(|n| n.as_u64().unwrap_or_else(|| panic!("`palette.{name}` holds a non-integer")))
+            .map(|n| {
+                n.as_u64()
+                    .unwrap_or_else(|| panic!("`palette.{name}` holds a non-integer"))
+            })
             .collect();
         assert_eq!(actual, rgb.to_vec(), "`palette.{name}` drifted");
     }
@@ -184,11 +196,16 @@ fn subagent_statuses_stay_in_config_order() {
     // assertion is what pins the order itself; a document that restated it is
     // what drifted.
     let d = defaults();
-    let statuses = at(&d, "subagent.statuses").as_object().expect("`subagent.statuses` is an object");
+    let statuses = at(&d, "subagent.statuses")
+        .as_object()
+        .expect("`subagent.statuses` is an object");
     let order: Vec<&str> = statuses.keys().map(String::as_str).collect();
     assert_eq!(order, ["done", "error", "pending", "running"]);
-    assert_eq!(str_at(&d, "subagent.statuses.pending.match"), "", "`pending` is the empty-match fallback");
-
+    assert_eq!(
+        str_at(&d, "subagent.statuses.pending.match"),
+        "",
+        "`pending` is the empty-match fallback"
+    );
 }
 
 #[test]
@@ -210,20 +227,30 @@ fn the_shipped_schema_describes_exactly_the_keys_the_asset_carries() {
     // an editor reports a valid key as an error, or misses a typo.
     let schema: Value = serde_json::from_str(
         &std::fs::read_to_string(
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("schemas").join("claude-status.schema.json"),
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("schemas")
+                .join("claude-status.schema.json"),
         )
         .expect("the schema ships in this repo"),
     )
     .expect("the schema parses");
 
-    let described: BTreeSet<&str> = schema["properties"].as_object().unwrap().keys().map(String::as_str).collect();
+    let described: BTreeSet<&str> = schema["properties"]
+        .as_object()
+        .unwrap()
+        .keys()
+        .map(String::as_str)
+        .collect();
     let defaults: Value = serde_json::from_str(DEFAULTS_JSON).unwrap();
     let shipped: BTreeSet<&str> = defaults.as_object().unwrap().keys().map(String::as_str).collect();
 
     // The asset may not carry a key the schema does not describe — that is the
     // direction that makes an editor report a valid key as an error.
     let undescribed: BTreeSet<&str> = shipped.difference(&described).copied().collect();
-    assert!(undescribed.is_empty(), "the shipped defaults carry keys the schema does not describe: {undescribed:?}");
+    assert!(
+        undescribed.is_empty(),
+        "the shipped defaults carry keys the schema does not describe: {undescribed:?}"
+    );
 
     // The other direction is **not** equality, because one key is deliberately
     // schema-only: the schema validates the repo config too, and `projectName`
@@ -231,5 +258,8 @@ fn the_shipped_schema_describes_exactly_the_keys_the_asset_carries() {
     // fails this test.
     let schema_only: BTreeSet<&str> = described.difference(&shipped).copied().collect();
     let expected: BTreeSet<&str> = ["projectName"].into_iter().collect();
-    assert_eq!(schema_only, expected, "the schema and the shipped defaults have drifted apart");
+    assert_eq!(
+        schema_only, expected,
+        "the schema and the shipped defaults have drifted apart"
+    );
 }

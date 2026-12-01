@@ -17,7 +17,6 @@ use std::fmt::Write as _;
 
 use crate::_shared::paint::{Health, Marked};
 
-
 use crate::config::Config;
 use crate::fmt::human_duration;
 use crate::modules::spend::refresh::{self, Outcome};
@@ -37,9 +36,15 @@ pub fn spend_report(config: &Config, now_ms: i64) -> Marked {
     // `--doctor` exists to name what is wrong, so an unresolvable `$HOME` is
     // reported here rather than silently producing an empty report.
     let Some(path) = cache::path() else {
-        let _ = writeln!(out, "  cache    UNAVAILABLE — $HOME is unset, so there is nowhere to cache");
+        let _ = writeln!(
+            out,
+            "  cache    UNAVAILABLE — $HOME is unset, so there is nowhere to cache"
+        );
         out.mark(Health::Bad);
-        let _ = writeln!(out, "\n  VERDICT  spend cannot work without $HOME. Nothing was fetched.");
+        let _ = writeln!(
+            out,
+            "\n  VERDICT  spend cannot work without $HOME. Nothing was fetched."
+        );
         out.mark(Health::Bad);
         return out;
     };
@@ -79,7 +84,10 @@ pub fn spend_report(config: &Config, now_ms: i64) -> Marked {
 
     match &report.outcome {
         Outcome::Locked { holder_age_secs } => {
-            let _ = writeln!(out, "  lock     HELD — holder started {holder_age_secs}s ago, not waiting");
+            let _ = writeln!(
+                out,
+                "  lock     HELD — holder started {holder_age_secs}s ago, not waiting"
+            );
             out.mark(Health::Warn);
         }
         Outcome::LockUnavailable => {
@@ -104,7 +112,11 @@ pub fn spend_report(config: &Config, now_ms: i64) -> Marked {
     let _ = writeln!(
         out,
         "  rl7dm    {} — {}",
-        if spend::models_in_layout(&config.lines) { "in lines" } else { "not in lines" },
+        if spend::models_in_layout(&config.lines) {
+            "in lines"
+        } else {
+            "not in lines"
+        },
         field(&spend::models_text(after.as_ref()).unwrap_or_else(|| "no per-model 7-day window on this seat".into())),
     );
 
@@ -114,7 +126,14 @@ pub fn spend_report(config: &Config, now_ms: i64) -> Marked {
     let _ = writeln!(
         out,
         "\n  VERDICT  {}",
-        field(&verdict_of(&report, &verdict, after.as_ref(), spend_config, config, &path)),
+        field(&verdict_of(
+            &report,
+            &verdict,
+            after.as_ref(),
+            spend_config,
+            config,
+            &path
+        )),
     );
 
     out
@@ -129,7 +148,11 @@ fn write_credentials(out: &mut Marked, report: &refresh::Report) {
 
     let _ = writeln!(out, "  creds    {} ✓", source.describe());
     out.mark(Health::Ok);
-    let _ = writeln!(out, "           token ✓ (not shown)  plan={}", field(report.plan.as_deref().unwrap_or("<none>")));
+    let _ = writeln!(
+        out,
+        "           token ✓ (not shown)  plan={}",
+        field(report.plan.as_deref().unwrap_or("<none>"))
+    );
 }
 
 fn write_fetch(out: &mut Marked, report: &refresh::Report) {
@@ -157,7 +180,12 @@ fn write_fetch(out: &mut Marked, report: &refresh::Report) {
         }
         None => match &report.outcome {
             Outcome::Failed { reason } => {
-                let _ = writeln!(out, "           FAILED after {}ms — {}", report.elapsed_ms, field(reason));
+                let _ = writeln!(
+                    out,
+                    "           FAILED after {}ms — {}",
+                    report.elapsed_ms,
+                    field(reason)
+                );
             }
             _ => {
                 let _ = writeln!(out, "           not attempted");
@@ -199,12 +227,7 @@ fn write_extract(out: &mut Marked, report: &refresh::Report) {
 
 /// All four gates, always all four — the point is to show which one stopped
 /// it, so a gate that never ran is marked rather than omitted.
-fn write_gates(
-    out: &mut Marked,
-    cached: Option<&cache::SpendCache>,
-    config: &SpendConfig,
-    verdict: &Verdict,
-) {
+fn write_gates(out: &mut Marked, cached: Option<&cache::SpendCache>, config: &SpendConfig, verdict: &Verdict) {
     let stopped_at = match verdict {
         Verdict::Hidden { gate } => Some(*gate),
         Verdict::WillRender { .. } => None,
@@ -224,7 +247,11 @@ fn write_gates(
 
     let gate_3 = match data {
         Some(d) => {
-            format!("enabled={}, limitMinor={}", d.enabled.map_or("<unset>".into(), |e| e.to_string()), d.limit_minor)
+            format!(
+                "enabled={}, limitMinor={}",
+                d.enabled.map_or("<unset>".into(), |e| e.to_string()),
+                d.limit_minor
+            )
         }
         None => "enabled=?, limitMinor=?".to_string(),
     };
@@ -309,7 +336,12 @@ fn verdict_of(
     }
 }
 
-fn hidden_verdict(gate: Gate, cached: Option<&cache::SpendCache>, spend_config: &SpendConfig, config: &Config) -> String {
+fn hidden_verdict(
+    gate: Gate,
+    cached: Option<&cache::SpendCache>,
+    spend_config: &SpendConfig,
+    config: &Config,
+) -> String {
     match gate {
         Gate::NotInLayout => {
             "hidden by gate 1 — the fetch worked, but \"spend\" is in no row of `lines`. Add it to draw it.".to_string()
@@ -320,9 +352,10 @@ fn hidden_verdict(gate: Gate, cached: Option<&cache::SpendCache>, spend_config: 
         }
         Gate::NotATeamPlan => {
             let plan = cached.and_then(|c| c.plan.as_deref()).unwrap_or("<none>");
-            let figure = cached
-                .and_then(|c| c.data.as_ref())
-                .map_or_else(|| "the figure".to_string(), |d| spend::render_text(d, config.symbol("spend")));
+            let figure = cached.and_then(|c| c.data.as_ref()).map_or_else(
+                || "the figure".to_string(),
+                |d| spend::render_text(d, config.symbol("spend")),
+            );
             format!(
                 "hidden by gate 4 — the fetch worked and the figure is {figure}. show={} draws this only on a team or enterprise seat, and this is a {plan} seat. Set spend.show to \"always\" to draw it anyway.",
                 spend_config.show,
@@ -350,19 +383,39 @@ mod tests {
     #[test]
     fn every_gate_after_the_stopping_one_is_marked_unreached() {
         let mut out = Marked::new();
-        let config = SpendConfig { refresh_minutes: 15.0, show: "auto".into() };
-        write_gates(&mut out, None, &config, &Verdict::Hidden { gate: Gate::NotInLayout });
+        let config = SpendConfig {
+            refresh_minutes: 15.0,
+            show: "auto".into(),
+        };
+        write_gates(
+            &mut out,
+            None,
+            &config,
+            &Verdict::Hidden {
+                gate: Gate::NotInLayout,
+            },
+        );
 
         let out = out.text();
         assert!(out.contains("gate 1"), "got:\n{out}");
-        assert!(out.lines().filter(|l| l.contains("not reached")).count() == 3, "gates 2-4 never ran:\n{out}");
-        assert_eq!(out.matches("HIDDEN").count(), 1, "exactly one gate is named as the cause:\n{out}");
+        assert!(
+            out.lines().filter(|l| l.contains("not reached")).count() == 3,
+            "gates 2-4 never ran:\n{out}"
+        );
+        assert_eq!(
+            out.matches("HIDDEN").count(),
+            1,
+            "exactly one gate is named as the cause:\n{out}"
+        );
     }
 
     #[test]
     fn a_rendering_verdict_marks_all_four_gates_passed() {
         let mut out = Marked::new();
-        let config = SpendConfig { refresh_minutes: 15.0, show: "always".into() };
+        let config = SpendConfig {
+            refresh_minutes: 15.0,
+            show: "always".into(),
+        };
         write_gates(&mut out, None, &config, &Verdict::WillRender { text: "x".into() });
 
         let out = out.text();
@@ -427,7 +480,10 @@ mod tests {
             elapsed_ms: 0,
             previous: None,
         };
-        let config = SpendConfig { refresh_minutes: 15.0, show: "auto".into() };
+        let config = SpendConfig {
+            refresh_minutes: 15.0,
+            show: "auto".into(),
+        };
         let verdict = Verdict::Hidden { gate: Gate::NoData };
         let line = verdict_of(
             &report,
@@ -458,11 +514,22 @@ mod tests {
             }),
             models: vec![],
         };
-        let config = SpendConfig { refresh_minutes: 15.0, show: "auto".into() };
-        let line = hidden_verdict(Gate::NotATeamPlan, Some(&cached), &config, &Config::new(serde_json::json!({})));
+        let config = SpendConfig {
+            refresh_minutes: 15.0,
+            show: "auto".into(),
+        };
+        let line = hidden_verdict(
+            Gate::NotATeamPlan,
+            Some(&cached),
+            &config,
+            &Config::new(serde_json::json!({})),
+        );
 
         assert!(line.contains("gate 4"), "{line}");
-        assert!(line.contains("$75.93/$150"), "it shows the figure it refused to draw: {line}");
+        assert!(
+            line.contains("$75.93/$150"),
+            "it shows the figure it refused to draw: {line}"
+        );
         assert!(line.contains("max"), "it names the seat: {line}");
         assert!(line.contains("\"always\""), "it names the way out: {line}");
     }

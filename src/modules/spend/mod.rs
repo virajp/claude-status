@@ -74,7 +74,12 @@ pub struct SpendConfig {
     /// where 0 is a meaningful setting rather than "unset". A value that is
     /// not a number at all is the shipped interval, and costs only itself.
     #[cfg_attr(feature = "schema", schemars(range(min = 0)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Minimum minutes between fetches of the OAuth usage endpoint (the file-based timer). 0 disables the background refresh entirely; the segment then renders whatever the cache holds. Default 15."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Minimum minutes between fetches of the OAuth usage endpoint (the file-based timer). 0 disables the background refresh entirely; the segment then renders whatever the cache holds. Default 15."
+        )
+    )]
     #[serde(deserialize_with = "refresh_minutes")]
     pub refresh_minutes: f64,
     /// A `String` and not an enum in the types, because [`verdict`] renders on
@@ -82,7 +87,12 @@ pub struct SpendConfig {
     /// rather than an error. The schema still enumerates the two that mean
     /// something, which is what an editor's completion list is for.
     #[cfg_attr(feature = "schema", schemars(with = "crate::config::schema::ShowMode"))]
-    #[cfg_attr(feature = "schema", schemars(description = "`auto` (default) renders only for team/enterprise seats — the plans whose budget is a monthly spend limit. `always` renders whenever budget data exists (e.g. to watch a Pro/Max extra-usage credit cap)."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "`auto` (default) renders only for team/enterprise seats — the plans whose budget is a monthly spend limit. `always` renders whenever budget data exists (e.g. to watch a Pro/Max extra-usage credit cap)."
+        )
+    )]
     #[serde(deserialize_with = "show")]
     pub show: String,
 }
@@ -96,7 +106,10 @@ const DEFAULT_SHOW: &str = "auto";
 
 impl Default for SpendConfig {
     fn default() -> Self {
-        Self { refresh_minutes: DEFAULT_REFRESH_MINUTES, show: DEFAULT_SHOW.into() }
+        Self {
+            refresh_minutes: DEFAULT_REFRESH_MINUTES,
+            show: DEFAULT_SHOW.into(),
+        }
     }
 }
 
@@ -133,7 +146,13 @@ pub fn models_text(cached: Option<&cache::SpendCache>) -> Option<String> {
     if models.is_empty() {
         return None;
     }
-    Some(models.iter().map(|m| format!("{} {}%", m.name, to_fixed(m.percent, 0))).collect::<Vec<_>>().join(" · "))
+    Some(
+        models
+            .iter()
+            .map(|m| format!("{} {}%", m.name, to_fixed(m.percent, 0)))
+            .collect::<Vec<_>>()
+            .join(" · "),
+    )
 }
 
 /// The four gates, in order.
@@ -142,9 +161,16 @@ pub fn models_text(cached: Option<&cache::SpendCache>) -> Option<String> {
 /// every one of these was a silent `return` in the old implementation, which is
 /// why a working account with a perfect token was indistinguishable from a
 /// broken one.
-pub fn verdict(cached: Option<&cache::SpendCache>, config: &SpendConfig, lines: &[Vec<SegmentEntry>], symbol: &str) -> Verdict {
+pub fn verdict(
+    cached: Option<&cache::SpendCache>,
+    config: &SpendConfig,
+    lines: &[Vec<SegmentEntry>],
+    symbol: &str,
+) -> Verdict {
     if !in_layout(lines) {
-        return Verdict::Hidden { gate: Gate::NotInLayout };
+        return Verdict::Hidden {
+            gate: Gate::NotInLayout,
+        };
     }
 
     let Some(cache) = cached else {
@@ -163,10 +189,14 @@ pub fn verdict(cached: Option<&cache::SpendCache>, config: &SpendConfig, lines: 
     // Any value of `show` other than "auto" renders, so "always" needs no
     // special case and "yes" renders too.
     if config.show == "auto" && !is_team_plan(cache.plan.as_deref()) {
-        return Verdict::Hidden { gate: Gate::NotATeamPlan };
+        return Verdict::Hidden {
+            gate: Gate::NotATeamPlan,
+        };
     }
 
-    Verdict::WillRender { text: render_text(data, symbol) }
+    Verdict::WillRender {
+        text: render_text(data, symbol),
+    }
 }
 
 /// Case-sensitive, and read from the **cache root** rather than from the data
@@ -204,15 +234,31 @@ mod tests {
     use crate::modules::spend::cache::SpendCache;
 
     fn data() -> extract::Spend {
-        extract::Spend { used_minor: 7593.0, limit_minor: 15000.0, exponent: 2, percent: None, enabled: Some(true) }
+        extract::Spend {
+            used_minor: 7593.0,
+            limit_minor: 15000.0,
+            exponent: 2,
+            percent: None,
+            enabled: Some(true),
+        }
     }
 
     fn cache_with(plan: Option<&str>, data: Option<extract::Spend>) -> SpendCache {
-        SpendCache { ts: 0, plan: plan.map(str::to_string), failures: 0, backoff_until: 0, data, models: vec![] }
+        SpendCache {
+            ts: 0,
+            plan: plan.map(str::to_string),
+            failures: 0,
+            backoff_until: 0,
+            data,
+            models: vec![],
+        }
     }
 
     fn cfg(show: &str) -> SpendConfig {
-        SpendConfig { refresh_minutes: 15.0, show: show.to_string() }
+        SpendConfig {
+            refresh_minutes: 15.0,
+            show: show.to_string(),
+        }
     }
 
     /// One row, as `Config` would have deserialized it.
@@ -230,8 +276,14 @@ mod tests {
         assert_eq!(models_text(Some(&cache)), None);
         assert_eq!(models_text(None), None);
         cache.models = vec![
-            extract::ModelWindow { name: "Fable".into(), percent: 12.4 },
-            extract::ModelWindow { name: "Opus".into(), percent: 40.0 },
+            extract::ModelWindow {
+                name: "Fable".into(),
+                percent: 12.4,
+            },
+            extract::ModelWindow {
+                name: "Opus".into(),
+                percent: 40.0,
+            },
         ];
         assert_eq!(models_text(Some(&cache)).as_deref(), Some("Fable 12% · Opus 40%"));
     }
@@ -246,9 +298,12 @@ mod tests {
     fn gate_1_hides_when_spend_is_not_in_the_layout() {
         let lines = row([json!("model"), json!("cost"), json!("duration")]);
         let cache = cache_with(Some("team"), Some(data()));
-        assert_eq!(verdict(Some(&cache), &cfg("always"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::NotInLayout
-        });
+        assert_eq!(
+            verdict(Some(&cache), &cfg("always"), &lines, "$"),
+            Verdict::Hidden {
+                gate: Gate::NotInLayout
+            }
+        );
     }
 
     #[test]
@@ -257,41 +312,76 @@ mod tests {
         assert!(in_layout(&one(json!("spend"))));
         assert!(in_layout(&one(json!({ "name": "spend", "bg": "red" }))));
         assert!(in_layout(&one(json!({ "id": "spend" }))));
-        assert!(in_layout(&[vec![json!("model").into()], vec![json!("spend").into()]]), "any row counts");
+        assert!(
+            in_layout(&[vec![json!("model").into()], vec![json!("spend").into()]]),
+            "any row counts"
+        );
         assert!(!in_layout(&one(json!("model"))));
-        assert!(!in_layout(&one(json!({ "bg": "red" }))), "an entry with no id is not spend");
+        assert!(
+            !in_layout(&one(json!({ "bg": "red" }))),
+            "an entry with no id is not spend"
+        );
         assert!(!in_layout(&[]));
     }
 
     #[test]
     fn gate_2_hides_without_a_cache_or_without_data() {
         let lines = lines_with_spend();
-        assert_eq!(verdict(None, &cfg("always"), &lines, "$"), Verdict::Hidden { gate: Gate::NoData });
+        assert_eq!(
+            verdict(None, &cfg("always"), &lines, "$"),
+            Verdict::Hidden { gate: Gate::NoData }
+        );
 
         let empty = cache_with(Some("team"), None);
-        assert_eq!(verdict(Some(&empty), &cfg("always"), &lines, "$"), Verdict::Hidden { gate: Gate::NoData });
+        assert_eq!(
+            verdict(Some(&empty), &cfg("always"), &lines, "$"),
+            Verdict::Hidden { gate: Gate::NoData }
+        );
     }
 
     #[test]
     fn gate_3_hides_on_a_strict_false_or_a_zero_limit() {
         let lines = lines_with_spend();
 
-        let disabled = cache_with(Some("team"), Some(extract::Spend { enabled: Some(false), ..data() }));
-        assert_eq!(verdict(Some(&disabled), &cfg("always"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::Disabled
-        });
+        let disabled = cache_with(
+            Some("team"),
+            Some(extract::Spend {
+                enabled: Some(false),
+                ..data()
+            }),
+        );
+        assert_eq!(
+            verdict(Some(&disabled), &cfg("always"), &lines, "$"),
+            Verdict::Hidden { gate: Gate::Disabled }
+        );
 
-        let no_limit = cache_with(Some("team"), Some(extract::Spend { limit_minor: 0.0, ..data() }));
-        assert_eq!(verdict(Some(&no_limit), &cfg("always"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::Disabled
-        });
+        let no_limit = cache_with(
+            Some("team"),
+            Some(extract::Spend {
+                limit_minor: 0.0,
+                ..data()
+            }),
+        );
+        assert_eq!(
+            verdict(Some(&no_limit), &cfg("always"), &lines, "$"),
+            Verdict::Hidden { gate: Gate::Disabled }
+        );
     }
 
     #[test]
     fn gate_3_does_not_hide_when_enabled_is_merely_absent() {
         let lines = lines_with_spend();
-        let unknown = cache_with(Some("team"), Some(extract::Spend { enabled: None, ..data() }));
-        assert!(matches!(verdict(Some(&unknown), &cfg("always"), &lines, "$"), Verdict::WillRender { .. }));
+        let unknown = cache_with(
+            Some("team"),
+            Some(extract::Spend {
+                enabled: None,
+                ..data()
+            }),
+        );
+        assert!(matches!(
+            verdict(Some(&unknown), &cfg("always"), &lines, "$"),
+            Verdict::WillRender { .. }
+        ));
     }
 
     #[test]
@@ -299,12 +389,21 @@ mod tests {
         let lines = lines_with_spend();
         let max = cache_with(Some("max"), Some(data()));
 
-        assert_eq!(verdict(Some(&max), &cfg("auto"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::NotATeamPlan
-        });
+        assert_eq!(
+            verdict(Some(&max), &cfg("auto"), &lines, "$"),
+            Verdict::Hidden {
+                gate: Gate::NotATeamPlan
+            }
+        );
         // Anything other than "auto" renders — "always" is not special-cased.
-        assert!(matches!(verdict(Some(&max), &cfg("always"), &lines, "$"), Verdict::WillRender { .. }));
-        assert!(matches!(verdict(Some(&max), &cfg("yes"), &lines, "$"), Verdict::WillRender { .. }));
+        assert!(matches!(
+            verdict(Some(&max), &cfg("always"), &lines, "$"),
+            Verdict::WillRender { .. }
+        ));
+        assert!(matches!(
+            verdict(Some(&max), &cfg("yes"), &lines, "$"),
+            Verdict::WillRender { .. }
+        ));
     }
 
     #[test]
@@ -312,18 +411,30 @@ mod tests {
         let lines = lines_with_spend();
         for plan in ["team", "enterprise"] {
             let cache = cache_with(Some(plan), Some(data()));
-            assert!(matches!(verdict(Some(&cache), &cfg("auto"), &lines, "$"), Verdict::WillRender { .. }), "{plan}");
+            assert!(
+                matches!(
+                    verdict(Some(&cache), &cfg("auto"), &lines, "$"),
+                    Verdict::WillRender { .. }
+                ),
+                "{plan}"
+            );
         }
         // Case-sensitive, matching the original.
         let shouty = cache_with(Some("TEAM"), Some(data()));
-        assert_eq!(verdict(Some(&shouty), &cfg("auto"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::NotATeamPlan
-        });
+        assert_eq!(
+            verdict(Some(&shouty), &cfg("auto"), &lines, "$"),
+            Verdict::Hidden {
+                gate: Gate::NotATeamPlan
+            }
+        );
         // And an unrecorded plan is not a team plan.
         let unknown = cache_with(None, Some(data()));
-        assert_eq!(verdict(Some(&unknown), &cfg("auto"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::NotATeamPlan
-        });
+        assert_eq!(
+            verdict(Some(&unknown), &cfg("auto"), &lines, "$"),
+            Verdict::Hidden {
+                gate: Gate::NotATeamPlan
+            }
+        );
     }
 
     #[test]
@@ -332,24 +443,36 @@ mod tests {
         // is the one that costs nothing to check.
         let lines = vec![vec![SegmentEntry::from(json!("model"))]];
         let broken = cache_with(None, None);
-        assert_eq!(verdict(Some(&broken), &cfg("auto"), &lines, "$"), Verdict::Hidden {
-            gate: Gate::NotInLayout
-        });
+        assert_eq!(
+            verdict(Some(&broken), &cfg("auto"), &lines, "$"),
+            Verdict::Hidden {
+                gate: Gate::NotInLayout
+            }
+        );
     }
 
     #[test]
     fn the_text_is_the_contract_format() {
         let cache = cache_with(Some("team"), Some(data()));
-        let out = verdict(Some(&cache), &cfg("always"), &lines_with_spend(), "\u{f09d}").text().unwrap().to_string();
+        let out = verdict(Some(&cache), &cfg("always"), &lines_with_spend(), "\u{f09d}")
+            .text()
+            .unwrap()
+            .to_string();
         assert_eq!(out, "\u{f09d} $75.93/$150 (51%)");
     }
 
     #[test]
     fn a_supplied_percentage_wins_over_dividing() {
-        let supplied = extract::Spend { percent: Some(0.0), ..data() };
+        let supplied = extract::Spend {
+            percent: Some(0.0),
+            ..data()
+        };
         assert_eq!(percent_of(&supplied), 0.0, "an explicit 0 is honoured, not recomputed");
 
-        let derived = extract::Spend { percent: None, ..data() };
+        let derived = extract::Spend {
+            percent: None,
+            ..data()
+        };
         assert!((percent_of(&derived) - 50.62).abs() < 0.01);
     }
 }

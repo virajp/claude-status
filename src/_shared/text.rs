@@ -118,9 +118,17 @@ mod tests {
     #[test]
     fn it_leaves_the_bar_intact() {
         // The separators, the glyphs, and a compound emoji that needs its ZWJ.
-        assert_eq!(sanitize("\u{e0b0}\u{e0b1}"), "\u{e0b0}\u{e0b1}", "powerline private-use glyphs");
+        assert_eq!(
+            sanitize("\u{e0b0}\u{e0b1}"),
+            "\u{e0b0}\u{e0b1}",
+            "powerline private-use glyphs"
+        );
         assert_eq!(sanitize("\u{23f1}\u{fe0f}"), "\u{23f1}\u{fe0f}", "variation selector");
-        assert_eq!(sanitize("\u{1f468}\u{200d}\u{1f4bb}"), "\u{1f468}\u{200d}\u{1f4bb}", "ZWJ sequence");
+        assert_eq!(
+            sanitize("\u{1f468}\u{200d}\u{1f4bb}"),
+            "\u{1f468}\u{200d}\u{1f4bb}",
+            "ZWJ sequence"
+        );
         assert_eq!(sanitize("main ↑ ± é 1M (26%)"), "main ↑ ± é 1M (26%)");
     }
 }

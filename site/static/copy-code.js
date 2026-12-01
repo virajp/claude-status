@@ -75,8 +75,7 @@ function addCopyButton(pre) {
     status.textContent = "";
     try {
       await navigator.clipboard.writeText(pre.textContent);
-    }
-    catch {
+    } catch {
       // A denied permission is the user's answer, not an error to shout about.
       status.textContent = "Copy failed";
       return;

@@ -49,7 +49,10 @@ mod tests {
     #[test]
     fn the_default_layout_renders_two_lines() {
         // The second line survives on `project`, which the shipped config sets.
-        let git = GitFacts { branch: Some("main".into()), ..Default::default() };
+        let git = GitFacts {
+            branch: Some("main".into()),
+            ..Default::default()
+        };
         let out = render_main(&MainFacts::default(), &git, &config(), None, None);
         assert_eq!(out.lines().count(), 2, "got: {}", out.escape_debug());
         assert!(!out.ends_with('\n'), "no trailing newline");
@@ -71,7 +74,10 @@ mod tests {
     #[test]
     fn a_layout_with_no_usable_lines_renders_nothing() {
         let config = Config::new(json!({ "lines": [["session"]] }));
-        assert_eq!(render_main(&MainFacts::default(), &GitFacts::default(), &config, None, None), "");
+        assert_eq!(
+            render_main(&MainFacts::default(), &GitFacts::default(), &config, None, None),
+            ""
+        );
     }
 
     #[test]
@@ -79,7 +85,10 @@ mod tests {
         // Written out as `[]`, not left absent: an absent `lines` is the
         // shipped layout now, which is the whole point of the typed defaults.
         let config = Config::new(json!({ "lines": [] }));
-        assert_eq!(render_main(&MainFacts::default(), &GitFacts::default(), &config, None, None), "");
+        assert_eq!(
+            render_main(&MainFacts::default(), &GitFacts::default(), &config, None, None),
+            ""
+        );
     }
 
     #[test]
@@ -91,6 +100,10 @@ mod tests {
             "lines": [["nosuchsegment", "cost"]],
         }));
         let out = render_main(&MainFacts::default(), &GitFacts::default(), &config, None, None);
-        assert!(out.contains("$ $0.00"), "the sibling still rendered: {}", out.escape_debug());
+        assert!(
+            out.contains("$ $0.00"),
+            "the sibling still rendered: {}",
+            out.escape_debug()
+        );
     }
 }

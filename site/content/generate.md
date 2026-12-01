@@ -8,10 +8,12 @@ template = "generate.html"
 ## The form
 
 <div id="config-generator">
-  <p>The interactive form needs JavaScript. Everything it would do for you is
-  written out below — where the file goes, what belongs in it, what every key
-  is, and the three rules that decide what the download contains — so this page
-  is a complete reference either way.</p>
+  <p>
+    The interactive form needs JavaScript. Everything it would do for you is
+    written out below — where the file goes, what belongs in it, what every key
+    is, and the three rules that decide what the download contains — so this page
+    is a complete reference either way.
+  </p>
 </div>
 
 ## Where it goes

@@ -129,11 +129,21 @@ mod tests {
     const GREY: Rgb = [60, 56, 54];
 
     fn pl() -> Powerline {
-        Powerline { cap: "C".into(), sep: "S".into(), sep_thin: "T".into(), thin_fg: GREY }
+        Powerline {
+            cap: "C".into(),
+            sep: "S".into(),
+            sep_thin: "T".into(),
+            thin_fg: GREY,
+        }
     }
 
     fn seg(text: &str, background: Rgb) -> Segment {
-        Segment { text: text.into(), bg: background, fg: WHITE, bold: false }
+        Segment {
+            text: text.into(),
+            bg: background,
+            fg: WHITE,
+            bold: false,
+        }
     }
 
     #[test]
@@ -179,7 +189,12 @@ mod tests {
         // to mean anything. A fixture at the wrong path reads as `Absent`,
         // hands back the shipped glyphs, and passes having tested nothing.
         use crate::config::layers::{LABEL_USER, LayerState};
-        assert!(layers.sources.iter().any(|s| s.label == LABEL_USER && s.state == LayerState::Loaded));
+        assert!(
+            layers
+                .sources
+                .iter()
+                .any(|s| s.label == LABEL_USER && s.state == LayerState::Loaded)
+        );
 
         let pl = Powerline::from_config(&layers.config);
         assert!(!pl.cap.contains('\u{1b}'), "cap: {:?}", pl.cap);
@@ -211,7 +226,12 @@ mod tests {
 
         let layers = crate::config::layers::load(None, Some(repo.path()));
         assert_eq!(
-            layers.sources.iter().find(|s| s.label == crate::config::layers::LABEL_REPO).unwrap().ignored,
+            layers
+                .sources
+                .iter()
+                .find(|s| s.label == crate::config::layers::LABEL_REPO)
+                .unwrap()
+                .ignored,
             ["powerline"],
             "the repo layer reached `powerline` again",
         );
@@ -222,7 +242,13 @@ mod tests {
 
     #[test]
     fn a_one_segment_row_still_gets_a_closing_separator() {
-        let out = render(&[Segment { bold: true, ..seg("a", BLUE) }], &pl());
+        let out = render(
+            &[Segment {
+                bold: true,
+                ..seg("a", BLUE)
+            }],
+            &pl(),
+        );
         assert_eq!(
             out,
             concat!(
@@ -282,8 +308,21 @@ mod tests {
 
     #[test]
     fn every_fragment_is_reset_so_bold_never_leaks() {
-        let out = render(&[Segment { bold: true, ..seg("a", BLUE) }, seg("b", AQUA)], &pl());
-        assert_eq!(out.matches(BOLD).count(), 1, "bold is set once and reset before the next segment");
+        let out = render(
+            &[
+                Segment {
+                    bold: true,
+                    ..seg("a", BLUE)
+                },
+                seg("b", AQUA),
+            ],
+            &pl(),
+        );
+        assert_eq!(
+            out.matches(BOLD).count(),
+            1,
+            "bold is set once and reset before the next segment"
+        );
         assert!(out.ends_with(RESET));
     }
 }

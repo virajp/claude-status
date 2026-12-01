@@ -209,7 +209,10 @@ impl From<&str> for Marked {
     /// Unmarked text. For a test stub standing in for a section that would
     /// otherwise fetch, and for anything with no health to report.
     fn from(text: &str) -> Self {
-        Self { text: text.to_string(), marks: Vec::new() }
+        Self {
+            text: text.to_string(),
+            marks: Vec::new(),
+        }
     }
 }
 
@@ -255,7 +258,10 @@ mod tests {
         for (health, sgr) in [(Health::Ok, "32"), (Health::Warn, "33"), (Health::Bad, "31")] {
             let out = paint("x", health, true);
             assert_eq!(out, format!("\u{1b}[{sgr}mx\u{1b}[0m"), "{health:?}");
-            assert!(out.ends_with(RESET), "{health:?} left the colour on for whatever prints next");
+            assert!(
+                out.ends_with(RESET),
+                "{health:?} left the colour on for whatever prints next"
+            );
         }
     }
 
@@ -303,8 +309,15 @@ mod tests {
     fn line_count_survives_the_report_filter() {
         let hostile = "a\nb\u{1b}[31m\nc\u{7f}\u{202e}\nd\r\ne\u{200b}\n";
         let filtered = crate::render::sanitize_report(hostile);
-        assert_eq!(filtered.lines().count(), hostile.lines().count(), "the filter renumbered the report");
-        assert!(!filtered.contains('\u{1b}'), "and it is still stripping what it was written to strip");
+        assert_eq!(
+            filtered.lines().count(),
+            hostile.lines().count(),
+            "the filter renumbered the report"
+        );
+        assert!(
+            !filtered.contains('\u{1b}'),
+            "and it is still stripping what it was written to strip"
+        );
     }
 
     #[test]
@@ -325,7 +338,10 @@ mod tests {
         let mut m = Marked::new();
         let _ = writeln!(m, "plain");
         m.mark(Health::Note);
-        assert!(m.into_parts().1.is_empty(), "Note paints nothing, so storing it only lengthens the list");
+        assert!(
+            m.into_parts().1.is_empty(),
+            "Note paints nothing, so storing it only lengthens the list"
+        );
     }
 
     /// Named in [`Marked::append`]'s docs as what holds it up. The failure is
@@ -345,7 +361,11 @@ mod tests {
         head.append(tail);
         let (text, marks) = head.into_parts();
         assert_eq!(text, "one\ntwo\nthree\n");
-        assert_eq!(marks, [(2, Health::Ok)], "the appended mark still points at its old row");
+        assert_eq!(
+            marks,
+            [(2, Health::Ok)],
+            "the appended mark still points at its old row"
+        );
     }
 
     #[test]

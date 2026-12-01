@@ -40,7 +40,10 @@ pub fn set_narrate(on: bool) {
 /// and a value that added one could forge a second `claude-status:` line.
 fn narrate(message: &str) {
     if NARRATE.load(Ordering::Relaxed) {
-        crate::_shared::diag(crate::_shared::paint::Health::Note, &format!("claude-status: {message}"));
+        crate::_shared::diag(
+            crate::_shared::paint::Health::Note,
+            &format!("claude-status: {message}"),
+        );
     }
 }
 
@@ -58,7 +61,9 @@ pub struct Deadline {
 
 impl Deadline {
     pub fn in_ms(ms: u64) -> Self {
-        Self { at: Instant::now() + Duration::from_millis(ms) }
+        Self {
+            at: Instant::now() + Duration::from_millis(ms),
+        }
     }
 
     pub fn remaining(&self) -> Duration {
@@ -156,7 +161,11 @@ pub fn spawn_detached(args: &[&str]) -> bool {
     };
 
     let mut command = Command::new(exe);
-    command.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    command
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null());
 
     // Its own process group, so a signal to this process's group — a Ctrl-C in
     // the terminal Claude Code runs in — does not reach the refresh child.
@@ -194,12 +203,18 @@ mod tests {
 
     #[test]
     fn a_nonzero_exit_is_none() {
-        assert_eq!(run_bounded(shell::FAILS.0, shell::FAILS.1, cwd(), Deadline::in_ms(5_000)), None);
+        assert_eq!(
+            run_bounded(shell::FAILS.0, shell::FAILS.1, cwd(), Deadline::in_ms(5_000)),
+            None
+        );
     }
 
     #[test]
     fn a_missing_program_is_none_rather_than_a_panic() {
-        assert_eq!(run_bounded("definitely-not-a-real-program", &[], cwd(), Deadline::in_ms(5_000)), None);
+        assert_eq!(
+            run_bounded("definitely-not-a-real-program", &[], cwd(), Deadline::in_ms(5_000)),
+            None
+        );
     }
 
     #[test]
@@ -207,7 +222,11 @@ mod tests {
         let start = Instant::now();
         let out = run_bounded(shell::NEVER_ENDS.0, shell::NEVER_ENDS.1, cwd(), Deadline::in_ms(150));
         assert_eq!(out, None);
-        assert!(start.elapsed() < Duration::from_secs(5), "took {:?}; should have been killed", start.elapsed());
+        assert!(
+            start.elapsed() < Duration::from_secs(5),
+            "took {:?}; should have been killed",
+            start.elapsed()
+        );
     }
 
     #[test]
@@ -258,7 +277,12 @@ mod tests {
         // instead of vanishing, which is what made the git-budget test's
         // silence diagnosable.
         let deadline = Deadline::in_ms(250);
-        let out = run_bounded("definitely-not-a-program-on-this-machine", &[], std::path::Path::new("."), deadline);
+        let out = run_bounded(
+            "definitely-not-a-program-on-this-machine",
+            &[],
+            std::path::Path::new("."),
+            deadline,
+        );
         assert_eq!(out, None);
     }
 

@@ -165,7 +165,9 @@ pub struct Layers {
 /// config directory is the thing people commit to a dotfiles repo and sync
 /// between machines, and `~/.config` is where such a repo expects to find it.
 pub fn user_config_path(home: &Path) -> PathBuf {
-    home.join(".config").join(USER_CONFIG_DIR_NAME).join(USER_CONFIG_FILE_NAME)
+    home.join(".config")
+        .join(USER_CONFIG_DIR_NAME)
+        .join(USER_CONFIG_FILE_NAME)
 }
 
 /// `<repo-root>/.config/claude-status.json`.
@@ -227,9 +229,18 @@ pub fn load(home: Option<&Path>, repo_root: Option<&Path>) -> Layers {
         Ok(_) => (LayerState::Absent, Vec::new(), None),
         Err(()) => (LayerState::Unusable, Vec::new(), None),
     };
-    sources.push(LayerSource { label: LABEL_REPO, path: repo_path, state: repo_state, ignored, raw: repo_raw });
+    sources.push(LayerSource {
+        label: LABEL_REPO,
+        path: repo_path,
+        state: repo_state,
+        ignored,
+        raw: repo_raw,
+    });
 
-    Layers { config: Config::new(merged), sources }
+    Layers {
+        config: Config::new(merged),
+        sources,
+    }
 }
 
 /// One layer file, as the three answers `--doctor` has words for:
@@ -345,12 +356,19 @@ mod tests {
     #[test]
     fn the_repo_layer_beats_the_user_layer_beats_embedded() {
         let dir = tempfile::TempDir::new().unwrap();
-        let home = seed_user(&dir.path().join("home"), r#"{ "projectName": "from-user", "defaultFg": "aqua" }"#);
+        let home = seed_user(
+            &dir.path().join("home"),
+            r#"{ "projectName": "from-user", "defaultFg": "aqua" }"#,
+        );
         let repo = seed_repo(&dir.path().join("repo"), r#"{ "projectName": "from-repo" }"#);
 
         let layers = load(Some(&home), Some(&repo));
         assert_eq!(layers.config.project_name.as_deref(), Some("from-repo"));
-        assert_eq!(layers.config.default_fg, Some(json!("aqua")), "user still wins over embedded");
+        assert_eq!(
+            layers.config.default_fg,
+            Some(json!("aqua")),
+            "user still wins over embedded"
+        );
         assert_eq!(layers.config.gauge.width, 10, "untouched keys keep the embedded value");
         assert!(layers.sources.iter().all(|s| s.state == LayerState::Loaded));
     }
@@ -397,7 +415,11 @@ mod tests {
         let home = seed_user(&dir.path().join("home"), "{ this is not json");
 
         let layers = load(Some(&home), None);
-        assert_eq!(layers.config.default_fg, Some(json!("white")), "the render succeeds on the embedded layer");
+        assert_eq!(
+            layers.config.default_fg,
+            Some(json!("white")),
+            "the render succeeds on the embedded layer"
+        );
         let user = source(&layers, LABEL_USER);
         assert!(user.state != LayerState::Loaded, "the layer is reported as not loaded");
         assert!(user.path.is_some(), "but the path it looked at is still reported");
@@ -435,11 +457,18 @@ mod tests {
     fn a_non_object_repo_layer_does_not_wipe_the_user_layer() {
         for body in ["null", "0", "[]", "\"x\""] {
             let dir = tempfile::TempDir::new().unwrap();
-            let home = seed_user(&dir.path().join("home"), r#"{ "defaultFg": "aqua", "gauge": { "width": 3 } }"#);
+            let home = seed_user(
+                &dir.path().join("home"),
+                r#"{ "defaultFg": "aqua", "gauge": { "width": 3 } }"#,
+            );
             let repo = seed_repo(&dir.path().join("repo"), body);
 
             let layers = load(Some(&home), Some(&repo));
-            assert_eq!(layers.config.default_fg, Some(json!("aqua")), "{body} wiped the user layer");
+            assert_eq!(
+                layers.config.default_fg,
+                Some(json!("aqua")),
+                "{body} wiped the user layer"
+            );
             assert_eq!(layers.config.gauge.width, 3, "{body} wiped the user layer");
             assert_eq!(source(&layers, LABEL_REPO).state, LayerState::Unusable, "{body}");
         }
@@ -460,12 +489,19 @@ mod tests {
         let nowhere = load(None, None);
         assert_eq!(source(&nowhere, LABEL_USER).state, LayerState::Absent);
         assert_eq!(source(&nowhere, LABEL_REPO).state, LayerState::Absent);
-        assert_eq!(source(&nowhere, LABEL_EMBEDDED).state, LayerState::Loaded, "the embedded layer always is");
+        assert_eq!(
+            source(&nowhere, LABEL_EMBEDDED).state,
+            LayerState::Loaded,
+            "the embedded layer always is"
+        );
 
         // A home with no config file in it — still normal.
         let empty_home = dir.path().join("empty");
         fs::create_dir_all(&empty_home).unwrap();
-        assert_eq!(source(&load(Some(&empty_home), None), LABEL_USER).state, LayerState::Absent);
+        assert_eq!(
+            source(&load(Some(&empty_home), None), LABEL_USER).state,
+            LayerState::Absent
+        );
 
         // A file that is there and cannot contribute. Every one of these used
         // to be indistinguishable from the two cases above.
@@ -488,7 +524,10 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         fs::create_dir_all(user_config_path(dir.path())).unwrap();
 
-        assert_eq!(source(&load(Some(dir.path()), None), LABEL_USER).state, LayerState::Unusable);
+        assert_eq!(
+            source(&load(Some(dir.path()), None), LABEL_USER).state,
+            LayerState::Unusable
+        );
     }
 
     #[test]
@@ -512,7 +551,11 @@ mod tests {
         fs::write(&old, r#"{ "defaultFg": "aqua", "projectName": "old" }"#).unwrap();
 
         let layers = load(Some(dir.path()), None);
-        assert_eq!(layers.config.default_fg, Some(json!("white")), "the old path was still read");
+        assert_eq!(
+            layers.config.default_fg,
+            Some(json!("white")),
+            "the old path was still read"
+        );
         assert_eq!(layers.config.project_name, None, "the old path was still read");
         assert!(source(&layers, LABEL_USER).state != LayerState::Loaded);
     }
@@ -548,7 +591,11 @@ mod tests {
         let repo = seed_repo(dir.path(), r#"{ "lines": [["model"]] }"#);
 
         let layers = load(None, Some(&repo));
-        assert_eq!(layers.config.lines, Config::default().lines, "the repo layer overrode the layout");
+        assert_eq!(
+            layers.config.lines,
+            Config::default().lines,
+            "the repo layer overrode the layout"
+        );
         assert_eq!(source(&layers, LABEL_REPO).ignored, ["lines"], "and said so");
     }
 
@@ -557,20 +604,37 @@ mod tests {
     #[test]
     fn a_repo_key_other_than_the_project_name_is_ignored_and_reported() {
         let dir = tempfile::TempDir::new().unwrap();
-        let home = seed_user(&dir.path().join("home"), r#"{ "caps": { "context": 50 }, "defaultFg": "aqua" }"#);
+        let home = seed_user(
+            &dir.path().join("home"),
+            r#"{ "caps": { "context": 50 }, "defaultFg": "aqua" }"#,
+        );
         let repo = seed_repo(
             &dir.path().join("repo"),
             r#"{ "projectName": "kept", "caps": { "context": 90 }, "gauge": { "width": 3 } }"#,
         );
 
         let layers = load(Some(&home), Some(&repo));
-        assert_eq!(layers.config.project_name.as_deref(), Some("kept"), "the one key it may set applied");
+        assert_eq!(
+            layers.config.project_name.as_deref(),
+            Some("kept"),
+            "the one key it may set applied"
+        );
         assert_eq!(layers.config.caps.context, 50, "the user's cap survived the repo's");
-        assert_eq!(layers.config.default_fg, Some(json!("aqua")), "and so did the rest of the user layer");
-        assert_eq!(layers.config.gauge.width, 10, "a key neither layer may set here is the shipped one");
+        assert_eq!(
+            layers.config.default_fg,
+            Some(json!("aqua")),
+            "and so did the rest of the user layer"
+        );
+        assert_eq!(
+            layers.config.gauge.width, 10,
+            "a key neither layer may set here is the shipped one"
+        );
 
         let source = source(&layers, LABEL_REPO);
-        assert!(source.state == LayerState::Loaded, "the file was read — it just did not get to say most of it");
+        assert!(
+            source.state == LayerState::Loaded,
+            "the file was read — it just did not get to say most of it"
+        );
         assert_eq!(source.ignored, ["caps", "gauge"], "in the order the file listed them");
     }
 
@@ -580,10 +644,16 @@ mod tests {
     #[test]
     fn a_repo_layers_schema_pointer_is_neither_merged_nor_reported() {
         let dir = tempfile::TempDir::new().unwrap();
-        let repo = seed_repo(dir.path(), r#"{ "$schema": "https://example.invalid/s.json", "projectName": "n" }"#);
+        let repo = seed_repo(
+            dir.path(),
+            r#"{ "$schema": "https://example.invalid/s.json", "projectName": "n" }"#,
+        );
 
         let layers = load(None, Some(&repo));
         assert_eq!(layers.config.project_name.as_deref(), Some("n"));
-        assert!(source(&layers, LABEL_REPO).ignored.is_empty(), "`$schema` is a pointer, not a setting");
+        assert!(
+            source(&layers, LABEL_REPO).ignored.is_empty(),
+            "`$schema` is a pointer, not a setting"
+        );
     }
 }
