@@ -27,7 +27,8 @@ const BINARY: &str = env!("CARGO_BIN_EXE_claude-status");
 
 const TOKEN: &str = "stub-token-must-never-be-printed";
 
-const MODERN: &str = r#"{"spend":{"used":{"amount_minor":7593},"limit":{"amount_minor":15000,"exponent":2},"enabled":true}}"#;
+const MODERN: &str =
+    r#"{"spend":{"used":{"amount_minor":7593},"limit":{"amount_minor":15000,"exponent":2},"enabled":true}}"#;
 
 /// Enough of a payload for the bar to render something.
 const FIXTURE: &str = r#"{"model":{"display_name":"Opus 4.8"},"session_id":"abc123"}"#;
@@ -65,7 +66,10 @@ fn stub() -> Stub {
         }
     });
 
-    Stub { url: format!("http://127.0.0.1:{port}/usage"), hits }
+    Stub {
+        url: format!("http://127.0.0.1:{port}/usage"),
+        hits,
+    }
 }
 
 /// A throwaway `$HOME` with a config, credentials, and optionally a cache.
@@ -102,7 +106,10 @@ fn cache_path(home: &TempDir) -> std::path::PathBuf {
 
 /// A cache holding a drawable figure, stamped `age_ms` in the past.
 fn cache_aged(age_ms: i64) -> String {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
     format!(
         r#"{{"ts":{},"plan":"team","failures":0,"backoffUntil":0,"data":{{"usedMinor":7593,"limitMinor":15000,"exponent":2,"enabled":true}}}}"#,
         now - age_ms,
@@ -117,13 +124,20 @@ fn cache_aged(age_ms: i64) -> String {
 /// shared helper in `tests/e2e.rs` was introduced to remove, reappearing one
 /// file over.
 fn debug(home: &TempDir, url: &str) -> Output {
-    assert_ne!(url, claude_status::spend::http::DEFAULT_URL, "this would reach the real spend endpoint");
+    assert_ne!(
+        url,
+        claude_status::spend::http::DEFAULT_URL,
+        "this would reach the real spend endpoint"
+    );
 
     Command::new(BINARY)
         .arg("--doctor")
         .env_clear()
         .env("HOME", home.path())
-        .env("CLAUDE_STATUS_SPEND_CACHE", home.path().join(".cache").join("claude-status").join("spend.json"))
+        .env(
+            "CLAUDE_STATUS_SPEND_CACHE",
+            home.path().join(".cache").join("claude-status").join("spend.json"),
+        )
         .env("PATH", std::env::var("PATH").unwrap_or_default())
         .env("CLAUDE_STATUS_SPEND_URL", url)
         .stdin(Stdio::null())
@@ -138,13 +152,20 @@ fn render(home: &TempDir, url: &str) -> Output {
     // caller to have remembered. `http::fetch`'s own `#[cfg(test)]` check does
     // not apply to a subprocess, and the macOS keychain is not `$HOME`-scoped —
     // so a missing override means a real token to the real endpoint.
-    assert_ne!(url, claude_status::spend::http::DEFAULT_URL, "this would reach the real spend endpoint");
+    assert_ne!(
+        url,
+        claude_status::spend::http::DEFAULT_URL,
+        "this would reach the real spend endpoint"
+    );
 
     let mut child = Command::new(BINARY)
         .arg("--statusline")
         .env_clear()
         .env("HOME", home.path())
-        .env("CLAUDE_STATUS_SPEND_CACHE", home.path().join(".cache").join("claude-status").join("spend.json"))
+        .env(
+            "CLAUDE_STATUS_SPEND_CACHE",
+            home.path().join(".cache").join("claude-status").join("spend.json"),
+        )
         .env("PATH", std::env::var("PATH").unwrap_or_default())
         .env("CLAUDE_STATUS_SPEND_URL", url)
         .stdin(Stdio::piped())
@@ -188,11 +209,18 @@ fn gate_one_reads_no_cache_and_spawns_no_child() {
     let stub = stub();
 
     let out = render(&home, &stub.url);
-    assert!(stdout(&out).contains("Opus 4.8"), "the bar still rendered: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("Opus 4.8"),
+        "the bar still rendered: {}",
+        stdout(&out)
+    );
 
     settle();
     assert_eq!(stub.hits.load(Ordering::SeqCst), 0, "no refresh child was spawned");
-    assert!(!cache_path(&home).exists(), "the cache was never created, so it was never opened");
+    assert!(
+        !cache_path(&home).exists(),
+        "the cache was never created, so it was never opened"
+    );
 }
 
 #[test]
@@ -205,8 +233,15 @@ fn a_stale_cache_draws_immediately_and_spawns_a_child() {
     let out = render(&home, &stub.url);
     let render_took = started.elapsed();
 
-    assert!(stdout(&out).contains("$75.93/$150"), "it drew the cached figure: {}", stdout(&out));
-    assert!(render_took < SPAWN_GRACE, "it did not wait for the child, took {render_took:?}");
+    assert!(
+        stdout(&out).contains("$75.93/$150"),
+        "it drew the cached figure: {}",
+        stdout(&out)
+    );
+    assert!(
+        render_took < SPAWN_GRACE,
+        "it did not wait for the child, took {render_took:?}"
+    );
     assert!(wait_for_hit(&stub), "a detached refresh child reached the endpoint");
 }
 
@@ -230,15 +265,26 @@ fn refresh_minutes_zero_draws_the_cache_but_never_spawns() {
     let stub = stub();
 
     let out = render(&home, &stub.url);
-    assert!(stdout(&out).contains("$75.93/$150"), "the stale value is still drawn: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("$75.93/$150"),
+        "the stale value is still drawn: {}",
+        stdout(&out)
+    );
 
     settle();
-    assert_eq!(stub.hits.load(Ordering::SeqCst), 0, "refreshMinutes 0 spawns nothing, however stale");
+    assert_eq!(
+        stub.hits.load(Ordering::SeqCst),
+        0,
+        "refreshMinutes 0 spawns nothing, however stale"
+    );
 }
 
 #[test]
 fn a_future_backoff_suppresses_the_spawn() {
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as i64;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
     let cache = format!(
         r#"{{"ts":{},"plan":"team","failures":3,"backoffUntil":{},"data":{{"usedMinor":7593,"limitMinor":15000,"exponent":2,"enabled":true}}}}"#,
         now - 60 * 60_000,
@@ -248,7 +294,11 @@ fn a_future_backoff_suppresses_the_spawn() {
     let stub = stub();
 
     let out = render(&home, &stub.url);
-    assert!(stdout(&out).contains("$75.93/$150"), "the last good figure survives a backoff: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("$75.93/$150"),
+        "the last good figure survives a backoff: {}",
+        stdout(&out)
+    );
 
     settle();
     assert_eq!(stub.hits.load(Ordering::SeqCst), 0, "a live backoff blocks the spawn");
@@ -267,8 +317,14 @@ fn the_rendering_process_itself_never_fetches() {
     let render_took = started.elapsed();
 
     assert!(stdout(&out).contains("Opus 4.8"), "the bar rendered: {}", stdout(&out));
-    assert!(!stdout(&out).contains("$75.93"), "with no cache there is nothing to draw yet");
-    assert!(render_took < Duration::from_secs(1), "the render did not block on a fetch, took {render_took:?}");
+    assert!(
+        !stdout(&out).contains("$75.93"),
+        "with no cache there is nothing to draw yet"
+    );
+    assert!(
+        render_took < Duration::from_secs(1),
+        "the render did not block on a fetch, took {render_took:?}"
+    );
 }
 
 #[test]
@@ -279,10 +335,18 @@ fn a_render_after_a_debug_fetch_draws_the_cache_debug_populated() {
     let stub = stub();
 
     let debugged = debug(&home, &stub.url);
-    assert!(stdout(&debugged).contains("200 in"), "--doctor fetched: {}", stdout(&debugged));
+    assert!(
+        stdout(&debugged).contains("200 in"),
+        "--doctor fetched: {}",
+        stdout(&debugged)
+    );
 
     let out = render(&home, &stub.url);
-    assert!(stdout(&out).contains("$75.93/$150"), "the render drew what --doctor left behind: {}", stdout(&out));
+    assert!(
+        stdout(&out).contains("$75.93/$150"),
+        "the render drew what --doctor left behind: {}",
+        stdout(&out)
+    );
 }
 
 #[test]
@@ -292,5 +356,8 @@ fn the_token_never_reaches_either_stream_of_a_render() {
 
     let out = render(&home, &stub.url);
     assert!(!stdout(&out).contains(TOKEN), "stdout leaked the token");
-    assert!(!String::from_utf8_lossy(&out.stderr).contains(TOKEN), "stderr leaked the token");
+    assert!(
+        !String::from_utf8_lossy(&out.stderr).contains(TOKEN),
+        "stderr leaked the token"
+    );
 }

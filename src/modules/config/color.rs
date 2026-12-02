@@ -46,7 +46,10 @@ fn direct(spec: Option<&Value>, palette: Option<&Palette>) -> Option<Rgb> {
 }
 
 fn fallback(palette: Option<&Palette>) -> Rgb {
-    palette.and_then(|p| p.get("white")).and_then(triple).unwrap_or(FALLBACK)
+    palette
+        .and_then(|p| p.get("white"))
+        .and_then(triple)
+        .unwrap_or(FALLBACK)
 }
 
 fn triple(v: &Value) -> Option<Rgb> {
@@ -126,20 +129,35 @@ mod tests {
     fn the_palette_is_consulted_before_the_hex_branch() {
         let mut p = palette();
         p.insert("#458588".into(), serde_json::json!([1, 2, 3]));
-        assert_eq!(resolve(Some(&json!("#458588")), Some(&p)), [1, 2, 3], "a palette entry wins over its hex reading");
+        assert_eq!(
+            resolve(Some(&json!("#458588")), Some(&p)),
+            [1, 2, 3],
+            "a palette entry wins over its hex reading"
+        );
     }
 
     #[test]
     fn a_malformed_hex_yields_white() {
         // Deviation: the JS parsed this leniently into a wrong colour.
         assert_eq!(r(json!("#12345g")), [251, 241, 199]);
-        assert_eq!(r(json!("#12345")), [251, 241, 199], "an unsupported width is not guessed at");
+        assert_eq!(
+            r(json!("#12345")),
+            [251, 241, 199],
+            "an unsupported width is not guessed at"
+        );
         assert_eq!(r(json!("#")), [251, 241, 199]);
     }
 
     #[test]
     fn anything_unresolvable_yields_white() {
-        for spec in [json!("nosuchname"), json!("broken"), json!([1, 2]), json!([1, 2, 3, 4]), json!(7), json!(null)] {
+        for spec in [
+            json!("nosuchname"),
+            json!("broken"),
+            json!([1, 2]),
+            json!([1, 2, 3, 4]),
+            json!(7),
+            json!(null),
+        ] {
             assert_eq!(r(spec.clone()), [251, 241, 199], "{spec} should fall back");
         }
         assert_eq!(resolve(None, Some(&palette())), [251, 241, 199]);

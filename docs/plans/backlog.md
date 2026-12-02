@@ -34,8 +34,9 @@ same convention [`index.md`](./index.md) uses for archived cycles.
 
 **Deferred from** `2026-08-23-website/02-config-generator` (archived; landed in
 `f6b22c4`), section *"The cycle was cut: steps 4 and 5 are deferred, and so are
-criteria 4, 5 and 6"*. Steps 4 and 5 were cut with acceptance criteria 4, 5 and
-6. Nothing partial was left behind — the page says plainly that it does not draw
+criteria 4, 5 and 6"*. Steps 4 and 5 were cut with acceptance criteria 4, 5
+and 6. Nothing partial was left behind — the page says plainly that it does not
+draw
 a bar and sends the reader to `--debug`.
 
 **Already true, and measured rather than argued** — a recon pass in that cycle

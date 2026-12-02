@@ -57,13 +57,20 @@ pub fn task_mark(status: &str, config: &Config) -> Mark {
     match fallback {
         Some(def) => mark(def, config),
         // Nothing matched and no entry declared itself the fallback.
-        None => Mark { symbol: String::new(), bg: config.color(Some(&Value::String("bg3".into()))) },
+        None => Mark {
+            symbol: String::new(),
+            bg: config.color(Some(&Value::String("bg3".into()))),
+        },
     }
 }
 
 fn mark(def: &Value, config: &Config) -> Mark {
     Mark {
-        symbol: def.get("symbol").and_then(Value::as_str).unwrap_or_default().to_string(),
+        symbol: def
+            .get("symbol")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string(),
         bg: config.color(def.get("bg")),
     }
 }
@@ -81,7 +88,9 @@ pub fn type_glyph<'a>(kind: &str, config: &'a Config) -> &'a str {
     let lowered = kind.to_lowercase();
     // An empty entry falls back too, as `||` made it.
     let named = symbols.get(&lowered).map(String::as_str).filter(|g| !g.is_empty());
-    named.or_else(|| symbols.get("_default").map(String::as_str)).unwrap_or_default()
+    named
+        .or_else(|| symbols.get("_default").map(String::as_str))
+        .unwrap_or_default()
 }
 
 /// The terminal width the description budget is computed from:
@@ -238,17 +247,30 @@ pub fn task_row(task: &Value, panel: &Panel, config: &Config) -> Vec<Segment> {
     // type glyph already carries what the fallback would have shown.
     if let Some(name) = task.get("name").and_then(Value::as_str).filter(|n| !n.is_empty()) {
         let (bg, fg, bold) = style(&config.subagent.segments.name, "orange", config);
-        segments.push(Segment { text: format!("{} {name}", sym("agent")), bg, fg, bold });
+        segments.push(Segment {
+            text: format!("{} {name}", sym("agent")),
+            bg,
+            fg,
+            bold,
+        });
     }
 
     // model — a per-task value wins over the panel-wide one, and effort with no
     // model renders just `[high]`.
     let model = payload::model_label(task.get("model")).or_else(|| panel.model.clone());
     let effort = payload::effort_label(task.get("effort")).or_else(|| panel.effort.clone());
-    let parts: Vec<String> = [model, effort.map(|e| format!("[{e}]"))].into_iter().flatten().collect();
+    let parts: Vec<String> = [model, effort.map(|e| format!("[{e}]"))]
+        .into_iter()
+        .flatten()
+        .collect();
     if !parts.is_empty() {
         let (bg, fg, bold) = style(&config.subagent.segments.model, "blue", config);
-        segments.push(Segment { text: format!("{} {}", sym("model"), parts.join(" ")), bg, fg, bold });
+        segments.push(Segment {
+            text: format!("{} {}", sym("model"), parts.join(" ")),
+            bg,
+            fg,
+            bold,
+        });
     }
 
     if let Some(desc) = description(task) {
@@ -256,13 +278,23 @@ pub fn task_row(task: &Value, panel: &Panel, config: &Config) -> Vec<Segment> {
         // Sanitized *before* truncating, not just by the sweep below: the
         // budget is a width, and measuring it against characters that are
         // about to be removed would leave the row short of it.
-        segments.push(Segment { text: truncate(&crate::render::sanitize(&desc), panel.budget), bg, fg, bold });
+        segments.push(Segment {
+            text: truncate(&crate::render::sanitize(&desc), panel.budget),
+            bg,
+            fg,
+            bold,
+        });
     }
 
     // tokens — present-but-not-null, so an honest `0` renders `0`.
     if let Some(count) = task.get("tokenCount").filter(present) {
         let (bg, fg, bold) = style(&config.subagent.segments.tokens, "aqua", config);
-        segments.push(Segment { text: format!("{} {}", sym("tokens"), human_tokens(js_number(count))), bg, fg, bold });
+        segments.push(Segment {
+            text: format!("{} {}", sym("tokens"), human_tokens(js_number(count))),
+            bg,
+            fg,
+            bold,
+        });
     }
 
     // duration — skipped when `startTime` does not parse **or is falsy**, and
@@ -270,7 +302,12 @@ pub fn task_row(task: &Value, panel: &Panel, config: &Config) -> Vec<Segment> {
     if let Some(start) = task.get("startTime").and_then(to_epoch_ms).filter(|ms| *ms != 0) {
         let (bg, fg, bold) = style(&config.subagent.segments.duration, "purple", config);
         let elapsed = panel.now_ms.saturating_sub(start) as f64;
-        segments.push(Segment { text: format!("{} {}", sym("duration"), human_duration(Some(elapsed))), bg, fg, bold });
+        segments.push(Segment {
+            text: format!("{} {}", sym("duration"), human_duration(Some(elapsed))),
+            bg,
+            fg,
+            bold,
+        });
     }
 
     // The panel builds its segments directly rather than through
@@ -364,7 +401,14 @@ mod tests {
             ("running", '\u{f04b}', BLUE),
             ("pending", '\u{f017}', BG3),
         ] {
-            assert_eq!(task_mark(status, &config), Mark { symbol: symbol.to_string(), bg }, "status {status:?}");
+            assert_eq!(
+                task_mark(status, &config),
+                Mark {
+                    symbol: symbol.to_string(),
+                    bg
+                },
+                "status {status:?}"
+            );
         }
     }
 
@@ -391,7 +435,13 @@ mod tests {
             "zebra": { "match": "run", "symbol": "Z", "bg": [1, 1, 1] },
             "alpha": { "match": "running", "symbol": "A", "bg": [2, 2, 2] },
         }));
-        assert_eq!(task_mark("running", &config), Mark { symbol: "Z".into(), bg: [1, 1, 1] });
+        assert_eq!(
+            task_mark("running", &config),
+            Mark {
+                symbol: "Z".into(),
+                bg: [1, 1, 1]
+            }
+        );
     }
 
     #[test]
@@ -401,7 +451,13 @@ mod tests {
             "first": { "match": "", "symbol": "1", "bg": [1, 1, 1] },
             "second": { "match": "", "symbol": "2", "bg": [2, 2, 2] },
         }));
-        assert_eq!(task_mark("anything", &config), Mark { symbol: "2".into(), bg: [2, 2, 2] });
+        assert_eq!(
+            task_mark("anything", &config),
+            Mark {
+                symbol: "2".into(),
+                bg: [2, 2, 2]
+            }
+        );
     }
 
     #[test]
@@ -410,13 +466,25 @@ mod tests {
             "broken": { "match": "(unclosed", "symbol": "B", "bg": [1, 1, 1] },
             "ok": { "match": "run", "symbol": "O", "bg": [2, 2, 2] },
         }));
-        assert_eq!(task_mark("running", &config), Mark { symbol: "O".into(), bg: [2, 2, 2] });
+        assert_eq!(
+            task_mark("running", &config),
+            Mark {
+                symbol: "O".into(),
+                bg: [2, 2, 2]
+            }
+        );
     }
 
     #[test]
     fn no_match_and_no_fallback_lands_on_bg3() {
         let config = cfg(json!({ "only": { "match": "nothingalike", "symbol": "X", "bg": [1, 1, 1] } }));
-        assert_eq!(task_mark("running", &config), Mark { symbol: String::new(), bg: BG3 });
+        assert_eq!(
+            task_mark("running", &config),
+            Mark {
+                symbol: String::new(),
+                bg: BG3
+            }
+        );
     }
 
     #[test]
@@ -424,7 +492,13 @@ mod tests {
         // Written out as `{}` rather than left absent, which is now the four
         // shipped buckets — `running` among them.
         let config = cfg(json!({}));
-        assert_eq!(task_mark("running", &config), Mark { symbol: String::new(), bg: BG3 });
+        assert_eq!(
+            task_mark("running", &config),
+            Mark {
+                symbol: String::new(),
+                bg: BG3
+            }
+        );
     }
 
     #[test]
@@ -449,7 +523,11 @@ mod tests {
             "a": { "b": "nested" },
         }));
         assert_eq!(type_glyph("LOCAL_AGENT", &config), "L");
-        assert_eq!(type_glyph("a.b", &config), "AB", "the literal key, not typeSymbols → a → b");
+        assert_eq!(
+            type_glyph("a.b", &config),
+            "AB",
+            "the literal key, not typeSymbols → a → b"
+        );
     }
 
     #[test]
@@ -491,11 +569,24 @@ mod tests {
 
     #[test]
     fn a_description_collapses_whitespace_and_falls_back_to_label() {
-        assert_eq!(description(&json!({ "description": "  a\n\tb   c " })).as_deref(), Some("a b c"));
-        assert_eq!(description(&json!({ "label": "from label" })).as_deref(), Some("from label"));
-        assert_eq!(description(&json!({ "description": "", "label": "L" })).as_deref(), Some("L"));
+        assert_eq!(
+            description(&json!({ "description": "  a\n\tb   c " })).as_deref(),
+            Some("a b c")
+        );
+        assert_eq!(
+            description(&json!({ "label": "from label" })).as_deref(),
+            Some("from label")
+        );
+        assert_eq!(
+            description(&json!({ "description": "", "label": "L" })).as_deref(),
+            Some("L")
+        );
         assert_eq!(description(&json!({})), None);
-        assert_eq!(description(&json!({ "description": "   " })), None, "whitespace-only omits");
+        assert_eq!(
+            description(&json!({ "description": "   " })),
+            None,
+            "whitespace-only omits"
+        );
     }
 
     #[test]
@@ -505,7 +596,11 @@ mod tests {
         assert_eq!(out.encode_utf16().count(), 54);
         assert!(out.ends_with('\u{2026}'), "one ellipsis character, not three dots");
         assert_eq!(truncate("short", 54), "short", "under budget is untouched");
-        assert_eq!(truncate(&"y".repeat(54), 54), "y".repeat(54), "exactly at budget is untouched");
+        assert_eq!(
+            truncate(&"y".repeat(54), 54),
+            "y".repeat(54),
+            "exactly at budget is untouched"
+        );
     }
 
     #[test]
@@ -514,7 +609,11 @@ mod tests {
         // one in half. A naive byte slice would panic here.
         let emojis = "\u{1f600}".repeat(20);
         let out = truncate(&emojis, 13);
-        assert_eq!(out.encode_utf16().count(), 13, "the replacement char is one unit, like the half it replaced");
+        assert_eq!(
+            out.encode_utf16().count(),
+            13,
+            "the replacement char is one unit, like the half it replaced"
+        );
         assert!(out.ends_with('\u{2026}'));
     }
 
@@ -536,7 +635,10 @@ mod tests {
     /// A row's segment texts, which is what the assertions below are about —
     /// the powerline seams are `powerline.rs`'s tests, not these.
     fn texts(task: &Value, payload: &Value, config: &Config) -> Vec<String> {
-        task_row(task, &panel(payload, config), config).iter().map(|s| s.text.clone()).collect()
+        task_row(task, &panel(payload, config), config)
+            .iter()
+            .map(|s| s.text.clone())
+            .collect()
     }
 
     #[test]
@@ -552,23 +654,27 @@ mod tests {
             "startTime": NOW - 125_000,
         });
         let payload = json!({ "columns": 120, "model": { "display_name": "Opus 5" }, "effort": { "level": "high" } });
-        assert_eq!(texts(&task, &payload, &config), vec![
-            "\u{f04b} \u{f06e}".to_string(),
-            "\u{f007} reviewer".to_string(),
-            "\u{26a1} Opus 5 [high]".to_string(),
-            "Auditing auth flow".to_string(),
-            "\u{f51e} 18k".to_string(),
-            "\u{f017} 2m 5s".to_string(),
-        ]);
+        assert_eq!(
+            texts(&task, &payload, &config),
+            vec![
+                "\u{f04b} \u{f06e}".to_string(),
+                "\u{f007} reviewer".to_string(),
+                "\u{26a1} Opus 5 [high]".to_string(),
+                "Auditing auth flow".to_string(),
+                "\u{f51e} 18k".to_string(),
+                "\u{f017} 2m 5s".to_string(),
+            ]
+        );
     }
 
     #[test]
     fn every_optional_segment_omits_on_its_own() {
         let config = shipped();
         // A task with a status and nothing else is the head alone.
-        assert_eq!(texts(&json!({ "id": 1, "status": "done" }), &json!({}), &config), vec![
-            "\u{f00c} \u{f1b2}".to_string()
-        ]);
+        assert_eq!(
+            texts(&json!({ "id": 1, "status": "done" }), &json!({}), &config),
+            vec!["\u{f00c} \u{f1b2}".to_string()]
+        );
     }
 
     #[test]
@@ -581,7 +687,10 @@ mod tests {
             "subagent": { "statuses": { "unmatched": { "match": "nothingalike", "symbol": "X" } } },
         }));
         let row = texts(&json!({ "id": 1, "type": "task" }), &json!({}), &config);
-        assert_eq!(row[0], " ", "an empty symbol, the unconditional space, and no glyph configured");
+        assert_eq!(
+            row[0], " ",
+            "an empty symbol, the unconditional space, and no glyph configured"
+        );
     }
 
     #[test]
@@ -593,7 +702,11 @@ mod tests {
                 "statuses": { "done": { "match": "done", "symbol": "D", "bg": "green" } },
             },
         }));
-        let row = task_row(&json!({ "id": 1, "status": "done" }), &panel(&json!({}), &config), &config);
+        let row = task_row(
+            &json!({ "id": 1, "status": "done" }),
+            &panel(&json!({}), &config),
+            &config,
+        );
         assert_eq!(row[0].bg, GREEN, "segments.head.bg is deliberately not read");
         assert!(row[0].bold, "but bold is");
     }
@@ -634,7 +747,11 @@ mod tests {
         let config = shipped();
         let row = texts(&json!({ "id": 1, "tokenCount": 0 }), &json!({}), &config);
         assert_eq!(row[1], "\u{f51e} 0");
-        assert_eq!(texts(&json!({ "id": 1, "tokenCount": null }), &json!({}), &config).len(), 1, "null omits");
+        assert_eq!(
+            texts(&json!({ "id": 1, "tokenCount": null }), &json!({}), &config).len(),
+            1,
+            "null omits"
+        );
     }
 
     #[test]
@@ -659,7 +776,11 @@ mod tests {
     fn the_description_is_truncated_to_the_payloads_budget() {
         let config = shipped();
         let long = "word ".repeat(40);
-        let row = texts(&json!({ "id": 1, "description": long }), &json!({ "columns": 120 }), &config);
+        let row = texts(
+            &json!({ "id": 1, "description": long }),
+            &json!({ "columns": 120 }),
+            &config,
+        );
         assert_eq!(row[1].encode_utf16().count(), 54);
     }
 
@@ -722,7 +843,10 @@ mod tests {
         let config = shipped();
         assert_eq!(render_panel(&json!({}), &config, NOW, None), "");
         assert_eq!(render_panel(&json!({ "tasks": [] }), &config, NOW, None), "");
-        assert_eq!(render_panel(&json!({ "tasks": "not an array" }), &config, NOW, None), "");
+        assert_eq!(
+            render_panel(&json!({ "tasks": "not an array" }), &config, NOW, None),
+            ""
+        );
     }
 
     #[test]
@@ -746,8 +870,16 @@ mod tests {
         let out = render_panel(&payload, &config, NOW, None);
         let lines: Vec<&str> = out.lines().collect();
         assert_eq!(lines.len(), 2, "0 and \"\" are both kept");
-        assert!(lines[0].starts_with(r#"{"id":0,"#), "a number stays a number: {}", lines[0]);
-        assert!(lines[1].starts_with(r#"{"id":"","#), "an empty string stays a string: {}", lines[1]);
+        assert!(
+            lines[0].starts_with(r#"{"id":0,"#),
+            "a number stays a number: {}",
+            lines[0]
+        );
+        assert!(
+            lines[1].starts_with(r#"{"id":"","#),
+            "an empty string stays a string: {}",
+            lines[1]
+        );
     }
 
     #[test]
@@ -762,10 +894,19 @@ mod tests {
     #[test]
     fn the_panel_cwd_chain_is_payload_then_first_task_then_process() {
         let task_cwd = json!({ "tasks": [{ "cwd": "/from/task" }] });
-        assert_eq!(panel_cwd(&json!({ "cwd": "/from/payload" }), None).as_deref(), Some("/from/payload"));
+        assert_eq!(
+            panel_cwd(&json!({ "cwd": "/from/payload" }), None).as_deref(),
+            Some("/from/payload")
+        );
         assert_eq!(panel_cwd(&task_cwd, None).as_deref(), Some("/from/task"));
-        assert_eq!(panel_cwd(&json!({}), Some("/process".into())).as_deref(), Some("/process"));
-        assert_eq!(panel_cwd(&json!({ "cwd": "" }), Some("/process".into())).as_deref(), Some("/process"));
+        assert_eq!(
+            panel_cwd(&json!({}), Some("/process".into())).as_deref(),
+            Some("/process")
+        );
+        assert_eq!(
+            panel_cwd(&json!({ "cwd": "" }), Some("/process".into())).as_deref(),
+            Some("/process")
+        );
     }
 
     #[test]
@@ -773,6 +914,9 @@ mod tests {
         // `workspace.current_dir` is a main-bar field. Reading it here would
         // silently give the panel a different repo's config.
         let payload = json!({ "workspace": { "current_dir": "/from/workspace" } });
-        assert_eq!(panel_cwd(&payload, Some("/process".into())).as_deref(), Some("/process"));
+        assert_eq!(
+            panel_cwd(&payload, Some("/process".into())).as_deref(),
+            Some("/process")
+        );
     }
 }

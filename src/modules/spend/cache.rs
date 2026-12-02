@@ -43,8 +43,11 @@ impl SpendCache {
                 "enabled": d.enabled,
             }),
         };
-        let models: Vec<Value> =
-            self.models.iter().map(|m| json!({ "name": m.name, "percent": m.percent })).collect();
+        let models: Vec<Value> = self
+            .models
+            .iter()
+            .map(|m| json!({ "name": m.name, "percent": m.percent }))
+            .collect();
         json!({
             "ts": self.ts,
             "plan": self.plan,
@@ -81,7 +84,10 @@ impl SpendCache {
                 .into_iter()
                 .flatten()
                 .filter_map(|m| {
-                    Some(ModelWindow { name: m.get("name")?.as_str()?.to_string(), percent: m.get("percent")?.as_f64()? })
+                    Some(ModelWindow {
+                        name: m.get("name")?.as_str()?.to_string(),
+                        percent: m.get("percent")?.as_f64()?,
+                    })
                 })
                 .collect(),
         })
@@ -107,14 +113,22 @@ pub fn path() -> Option<PathBuf> {
         return expand_tilde(&override_path);
     }
 
-    Some(crate::_shared::paths::home()?.join(".cache").join("claude-status").join("spend.json"))
+    Some(
+        crate::_shared::paths::home()?
+            .join(".cache")
+            .join("claude-status")
+            .join("spend.json"),
+    )
 }
 
 fn expand_tilde(path: &str) -> Option<PathBuf> {
     match path.strip_prefix('~') {
         // Same rule as `path()`: a value that asks for the home directory and
         // cannot get one is absent, not a literal `~/…` relative to nowhere.
-        Some(rest) => Some(PathBuf::from(format!("{}{rest}", crate::_shared::paths::home()?.display()))),
+        Some(rest) => Some(PathBuf::from(format!(
+            "{}{rest}",
+            crate::_shared::paths::home()?.display()
+        ))),
         None => Some(PathBuf::from(path)),
     }
 }
@@ -152,7 +166,10 @@ mod tests {
                 percent: Some(50.62),
                 enabled: Some(true),
             }),
-            models: vec![ModelWindow { name: "Fable".into(), percent: 12.0 }],
+            models: vec![ModelWindow {
+                name: "Fable".into(),
+                percent: 12.0,
+            }],
         }
     }
 
@@ -220,7 +237,10 @@ mod tests {
         assert_eq!(path(), Some(PathBuf::from("$HOME/spend.json")));
 
         env.unset(CACHE_ENV);
-        assert_eq!(path(), Some(PathBuf::from("/tmp/fakehome/.cache/claude-status/spend.json")));
+        assert_eq!(
+            path(),
+            Some(PathBuf::from("/tmp/fakehome/.cache/claude-status/spend.json"))
+        );
     }
 
     #[test]

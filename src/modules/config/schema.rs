@@ -298,7 +298,9 @@ fn add_schema_pointer_property(schema: &mut Map<String, Value>) {
 /// pointer inside it cannot disagree.
 fn reorder(mut root: Map<String, Value>) -> Value {
     let mut out = Map::new();
-    let meta = root.remove("$schema").unwrap_or_else(|| panic!("schemars emitted no $schema"));
+    let meta = root
+        .remove("$schema")
+        .unwrap_or_else(|| panic!("schemars emitted no $schema"));
     out.insert("$schema".into(), meta);
     out.insert("$id".into(), Value::String(SCHEMA_URL.to_string()));
     out.insert("title".into(), Value::String("claude-status config".into()));

@@ -1,0 +1,30 @@
+# The tools of bootstrap for this repository, and their values. See docs/sync/index.md of bootstrap.
+format = 3
+
+[tools.vscode]
+[tools.mise]
+[tools.git]
+[tools.pre-commit]
+exclude = [ "^tests/golden/" ]
+[tools.dprint]
+[tools.linter]
+[tools.gitleaks]
+[tools.grype]
+[tools.osv-scanner]
+[tools.rust]
+[tools.github]
+[tools.claude]
+skills = false
+[tools.cloudflare]
+
+[tools.mise.code_files]
+excludes = [
+  "brag-output/**",
+  "site/public/**",
+  "site/templates/**",
+  "tests/golden/**",
+  "assets/claude-status.defaults.json",
+  "site/static/claude-status.schema.json",
+  "site/static/claude-status.defaults.json",
+  "site/static/install.md",
+]

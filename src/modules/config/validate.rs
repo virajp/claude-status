@@ -86,7 +86,10 @@ impl Finding {
     /// not have to align two columns to tell them apart.
     pub fn line(&self) -> String {
         match self {
-            Self::UnknownKey { path, suggestion: Some(near) } => {
+            Self::UnknownKey {
+                path,
+                suggestion: Some(near),
+            } => {
                 format!("\u{26a0} unknown key `{path}` (did you mean `{near}`?)")
             }
             Self::UnknownKey { path, suggestion: None } => format!("\u{26a0} unknown key `{path}`"),
@@ -134,7 +137,10 @@ impl Context {
                 referenced_colors.insert(name.to_string());
             }
         }
-        Self { referenced_colors, read_symbols: Config::default().symbols.keys().cloned().collect() }
+        Self {
+            referenced_colors,
+            read_symbols: Config::default().symbols.keys().cloned().collect(),
+        }
     }
 }
 
@@ -146,19 +152,29 @@ impl Context {
 /// spurious `·` note rather than as a wrong render.
 fn color_specs(config: &Config) -> Vec<&Value> {
     let panel = &config.subagent.segments;
-    let styles = config
-        .segments
-        .values()
-        .chain([&panel.head, &panel.name, &panel.model, &panel.desc, &panel.tokens, &panel.duration]);
+    let styles = config.segments.values().chain([
+        &panel.head,
+        &panel.name,
+        &panel.model,
+        &panel.desc,
+        &panel.tokens,
+        &panel.duration,
+    ]);
 
     [config.default_fg.as_ref(), config.powerline.thin_fg.as_ref()]
         .into_iter()
         .flatten()
         .chain(styles.flat_map(|s| [s.bg.as_ref(), s.fg.as_ref()]).flatten())
         .chain(config.subagent.statuses.values().filter_map(|b| b.get("bg")))
-        .chain(config.lines.iter().flatten().filter_map(super::SegmentEntry::overrides).flat_map(|obj| {
-            [obj.get("bg"), obj.get("fg")]
-        }).flatten())
+        .chain(
+            config
+                .lines
+                .iter()
+                .flatten()
+                .filter_map(super::SegmentEntry::overrides)
+                .flat_map(|obj| [obj.get("bg"), obj.get("fg")])
+                .flatten(),
+        )
         .collect()
 }
 
@@ -174,7 +190,11 @@ pub fn findings(layer: &Value, context: &Context) -> Vec<Finding> {
         // than one that skips them.
         return Vec::new();
     };
-    let mut walker = Walker { defs: schema.get("$defs").cloned().unwrap_or(Value::Null), context, findings: Vec::new() };
+    let mut walker = Walker {
+        defs: schema.get("$defs").cloned().unwrap_or(Value::Null),
+        context,
+        findings: Vec::new(),
+    };
     walker.walk(layer, &schema, "");
     walker.findings
 }
@@ -233,9 +253,13 @@ impl Walker<'_> {
                     self.walk(value, &schema, &child);
                 }
                 None if closed => {
-                    let candidates: Vec<&str> =
-                        properties.map(|p| p.keys().map(String::as_str).collect()).unwrap_or_default();
-                    self.findings.push(Finding::UnknownKey { path: child, suggestion: nearest(key, &candidates) });
+                    let candidates: Vec<&str> = properties
+                        .map(|p| p.keys().map(String::as_str).collect())
+                        .unwrap_or_default();
+                    self.findings.push(Finding::UnknownKey {
+                        path: child,
+                        suggestion: nearest(key, &candidates),
+                    });
                 }
                 None => {
                     if let Some(unread) = self.unread(path, key) {
@@ -284,7 +308,11 @@ impl Walker<'_> {
                 (value.as_u64() != Some(resolved as u64)).then(|| (render(value), resolved.to_string()))
             }
             "gauge.filled" | "gauge.empty" => {
-                let fallback = if path == "gauge.filled" { DEFAULT_GAUGE_FILLED } else { DEFAULT_GAUGE_EMPTY };
+                let fallback = if path == "gauge.filled" {
+                    DEFAULT_GAUGE_FILLED
+                } else {
+                    DEFAULT_GAUGE_EMPTY
+                };
                 let resolved = resolved_glyph(value, fallback);
                 (value.as_str() != Some(resolved)).then(|| (render(value), format!("{resolved:?}")))
             }
@@ -293,16 +321,21 @@ impl Walker<'_> {
             // worktree path is rendered — and then warns on stderr, which is
             // not where anyone is looking.
             "worktreePattern" => match value.as_str() {
-                Some(p) if !p.is_empty() && Matcher::compile(p).is_err() => {
-                    Some((render(value), format!("{:?} (not a valid regex)", super::DEFAULT_WORKTREE_PATTERN)))
-                }
+                Some(p) if !p.is_empty() && Matcher::compile(p).is_err() => Some((
+                    render(value),
+                    format!("{:?} (not a valid regex)", super::DEFAULT_WORKTREE_PATTERN),
+                )),
                 Some("") => Some((render(value), format!("{:?}", super::DEFAULT_WORKTREE_PATTERN))),
                 _ => None,
             },
             _ => None,
         };
         if let Some((from, to)) = coerced {
-            self.findings.push(Finding::Coerced { path: path.to_string(), from, to });
+            self.findings.push(Finding::Coerced {
+                path: path.to_string(),
+                from,
+                to,
+            });
         }
     }
 
@@ -347,13 +380,21 @@ fn matches_type(value: &Value, branch: &Value) -> bool {
 /// `a.b` — and a bare key at the root, so a top-level typo reads
 /// `unknown key \`powerlin\`` rather than `unknown key \`.powerlin\``.
 fn join(parent: &str, key: &str) -> String {
-    if parent.is_empty() { key.to_string() } else { format!("{parent}.{key}") }
+    if parent.is_empty() {
+        key.to_string()
+    } else {
+        format!("{parent}.{key}")
+    }
 }
 
 /// A value as it would appear in the file, short enough for one report line.
 fn render(value: &Value) -> String {
     let text = value.to_string();
-    if text.chars().count() <= 24 { text } else { format!("{}…", text.chars().take(23).collect::<String>()) }
+    if text.chars().count() <= 24 {
+        text
+    } else {
+        format!("{}…", text.chars().take(23).collect::<String>())
+    }
 }
 
 /// The closest candidate key, if one is close enough to be worth suggesting.
@@ -415,7 +456,10 @@ mod tests {
     #[test]
     fn the_embedded_schema_parses() {
         let schema: Value = serde_json::from_str(SCHEMA_JSON).expect("the compiled-in schema is JSON");
-        assert!(schema["properties"].is_object(), "and it is the schema, not some other file");
+        assert!(
+            schema["properties"].is_object(),
+            "and it is the schema, not some other file"
+        );
     }
 
     #[test]
@@ -440,7 +484,10 @@ mod tests {
     /// `tests/e2e.rs`, because "the bar is unchanged" is only true end to end.
     #[test]
     fn a_typo_in_a_closed_block_is_a_warning_with_a_suggestion() {
-        assert_eq!(lines(json!({ "powerlin": {} })), ["\u{26a0} unknown key `powerlin` (did you mean `powerline`?)"]);
+        assert_eq!(
+            lines(json!({ "powerlin": {} })),
+            ["\u{26a0} unknown key `powerlin` (did you mean `powerline`?)"]
+        );
         // And nested, where a derive could not have looked: `segments.foo` is a
         // legal id, `segments.foo.bge` is a typo inside a closed style.
         assert_eq!(
@@ -477,19 +524,30 @@ mod tests {
     #[test]
     fn an_unused_palette_entry_is_a_note_and_never_a_warning() {
         let found = findings_for(json!({ "palette": { "nobodys": [1, 2, 3] } }));
-        assert_eq!(found, [Finding::Unread { path: "palette.nobodys".into() }]);
+        assert_eq!(
+            found,
+            [Finding::Unread {
+                path: "palette.nobodys".into()
+            }]
+        );
         assert!(!found[0].is_warning(), "a legal key must never warn");
         assert_eq!(found[0].line(), "\u{b7} palette.nobodys is not a key this binary reads");
     }
 
     #[test]
     fn a_palette_entry_something_names_is_not_reported() {
-        assert_eq!(lines(json!({ "palette": { "mine": [1, 2, 3] }, "defaultFg": "mine" })), Vec::<String>::new());
+        assert_eq!(
+            lines(json!({ "palette": { "mine": [1, 2, 3] }, "defaultFg": "mine" })),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
     fn a_glyph_name_no_builder_asks_for_is_a_note() {
-        assert_eq!(lines(json!({ "symbols": { "contxt": "x" } })), ["\u{b7} symbols.contxt is not a key this binary reads"]);
+        assert_eq!(
+            lines(json!({ "symbols": { "contxt": "x" } })),
+            ["\u{b7} symbols.contxt is not a key this binary reads"]
+        );
         assert_eq!(lines(json!({ "symbols": { "context": "x" } })), Vec::<String>::new());
     }
 
@@ -497,8 +555,14 @@ mod tests {
     /// false one: nothing in the binary has a list to check them against.
     #[test]
     fn arbitrary_keys_are_legal_in_the_two_maps_the_binary_iterates() {
-        assert_eq!(lines(json!({ "typeSymbols": { "some-new-agent": "x" } })), Vec::<String>::new());
-        assert_eq!(lines(json!({ "subagent": { "statuses": { "whatever": { "match": "x" } } } })), Vec::<String>::new());
+        assert_eq!(
+            lines(json!({ "typeSymbols": { "some-new-agent": "x" } })),
+            Vec::<String>::new()
+        );
+        assert_eq!(
+            lines(json!({ "subagent": { "statuses": { "whatever": { "match": "x" } } } })),
+            Vec::<String>::new()
+        );
         // But the bucket itself is closed.
         assert_eq!(
             lines(json!({ "subagent": { "statuses": { "whatever": { "matches": "x" } } } })),
@@ -508,16 +572,23 @@ mod tests {
 
     #[test]
     fn a_segment_id_this_build_does_not_know_is_a_note() {
-        assert_eq!(lines(json!({ "segments": { "invented": { "bg": "red" } } })), [
-            "\u{b7} segments.invented is not a key this binary reads",
-        ]);
-        assert_eq!(lines(json!({ "segments": { "branch": { "bg": "red" } } })), Vec::<String>::new());
+        assert_eq!(
+            lines(json!({ "segments": { "invented": { "bg": "red" } } })),
+            ["\u{b7} segments.invented is not a key this binary reads",]
+        );
+        assert_eq!(
+            lines(json!({ "segments": { "branch": { "bg": "red" } } })),
+            Vec::<String>::new()
+        );
     }
 
     /// **Criterion 5.**
     #[test]
     fn a_zero_gauge_width_reports_the_ten_it_became() {
-        assert_eq!(lines(json!({ "gauge": { "width": 0 } })), ["\u{b7} gauge.width 0 \u{2192} 10"]);
+        assert_eq!(
+            lines(json!({ "gauge": { "width": 0 } })),
+            ["\u{b7} gauge.width 0 \u{2192} 10"]
+        );
     }
 
     /// The clamp the `gauge_width` deserializer applies and nothing has ever
@@ -526,28 +597,51 @@ mod tests {
     /// catch — off the render path.
     #[test]
     fn a_gauge_width_past_the_ceiling_reports_the_clamp() {
-        assert_eq!(lines(json!({ "gauge": { "width": 9999 } })), ["\u{b7} gauge.width 9999 \u{2192} 1000"]);
-        assert_eq!(lines(json!({ "gauge": { "width": 1000 } })), Vec::<String>::new(), "the ceiling itself is not a coercion");
+        assert_eq!(
+            lines(json!({ "gauge": { "width": 9999 } })),
+            ["\u{b7} gauge.width 9999 \u{2192} 1000"]
+        );
+        assert_eq!(
+            lines(json!({ "gauge": { "width": 1000 } })),
+            Vec::<String>::new(),
+            "the ceiling itself is not a coercion"
+        );
     }
 
     #[test]
     fn a_gauge_width_that_is_not_a_count_reports_the_ten_it_became() {
-        assert_eq!(lines(json!({ "gauge": { "width": -3 } })), ["\u{b7} gauge.width -3 \u{2192} 10"]);
-        assert_eq!(lines(json!({ "gauge": { "width": "wide" } })), ["\u{b7} gauge.width \"wide\" \u{2192} 10"]);
+        assert_eq!(
+            lines(json!({ "gauge": { "width": -3 } })),
+            ["\u{b7} gauge.width -3 \u{2192} 10"]
+        );
+        assert_eq!(
+            lines(json!({ "gauge": { "width": "wide" } })),
+            ["\u{b7} gauge.width \"wide\" \u{2192} 10"]
+        );
     }
 
     #[test]
     fn an_empty_gauge_glyph_reports_the_shipped_one() {
-        assert_eq!(lines(json!({ "gauge": { "filled": "" } })), ["\u{b7} gauge.filled \"\" \u{2192} \"\u{25b0}\""]);
-        assert_eq!(lines(json!({ "gauge": { "empty": "" } })), ["\u{b7} gauge.empty \"\" \u{2192} \"\u{25b1}\""]);
+        assert_eq!(
+            lines(json!({ "gauge": { "filled": "" } })),
+            ["\u{b7} gauge.filled \"\" \u{2192} \"\u{25b0}\""]
+        );
+        assert_eq!(
+            lines(json!({ "gauge": { "empty": "" } })),
+            ["\u{b7} gauge.empty \"\" \u{2192} \"\u{25b1}\""]
+        );
     }
 
     #[test]
     fn a_pattern_that_will_not_compile_reports_the_fallback() {
-        assert_eq!(lines(json!({ "worktreePattern": "[" })), [
-            "\u{b7} worktreePattern \"[\" \u{2192} \"worktree\" (not a valid regex)",
-        ]);
-        assert_eq!(lines(json!({ "worktreePattern": "" })), ["\u{b7} worktreePattern \"\" \u{2192} \"worktree\""]);
+        assert_eq!(
+            lines(json!({ "worktreePattern": "[" })),
+            ["\u{b7} worktreePattern \"[\" \u{2192} \"worktree\" (not a valid regex)",]
+        );
+        assert_eq!(
+            lines(json!({ "worktreePattern": "" })),
+            ["\u{b7} worktreePattern \"\" \u{2192} \"worktree\""]
+        );
         assert_eq!(lines(json!({ "worktreePattern": "wt|main" })), Vec::<String>::new());
     }
 
@@ -555,7 +649,10 @@ mod tests {
     /// would put a warning in `--doctor` for every file `--configure` wrote.
     #[test]
     fn the_schema_pointer_is_not_an_unknown_key() {
-        assert_eq!(lines(json!({ "$schema": "https://example.invalid/s.json" })), Vec::<String>::new());
+        assert_eq!(
+            lines(json!({ "$schema": "https://example.invalid/s.json" })),
+            Vec::<String>::new()
+        );
     }
 
     /// A value of the wrong *shape* is not this module's business — the
@@ -563,7 +660,10 @@ mod tests {
     /// they did, not to duplicate the schema an editor already applies.
     #[test]
     fn a_block_that_is_not_an_object_is_not_walked_into() {
-        assert_eq!(lines(json!({ "powerline": "nope", "gauge": 3, "lines": 7 })), Vec::<String>::new());
+        assert_eq!(
+            lines(json!({ "powerline": "nope", "gauge": 3, "lines": 7 })),
+            Vec::<String>::new()
+        );
     }
 
     #[test]
@@ -598,6 +698,10 @@ mod tests {
         let long = "x".repeat(200);
         let found = lines(json!({ "gauge": { "width": long } }));
         assert_eq!(found.len(), 1);
-        assert!(found[0].chars().count() < 60, "a coercion line stayed one line: {}", found[0]);
+        assert!(
+            found[0].chars().count() < 60,
+            "a coercion line stayed one line: {}",
+            found[0]
+        );
     }
 }

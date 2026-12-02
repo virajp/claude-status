@@ -7,30 +7,31 @@ detail out of it and put it here instead.
 ## Setup
 
 ```sh
-mise run setup:all         # toolchain
+mise run setup # toolchain, hooks and dependencies
 ```
 
 This repo uses [mise](https://mise.jdx.dev) for tools and tasks. Every task
 lives as a file under `.config/mise/tasks/`; `mise tasks` lists them, though it
 hides the ones marked `hide=true`.
 
-The three-file config split is `.config/mise.toml` (everything dev and CI share)
-plus `mise.dev.toml` and `mise.ci.toml` for what only one environment needs. **A
-tool the base config declares must not be redeclared in an environment config**
-— `mise run code:toolchain` enforces that, and pre-commit runs it. The rule
-exists because it was once broken: the base pinned rust to the `minimal` profile
-while `mise.dev.toml` quietly overrode it to `default`, so local machines had
-clippy and CI did not, and the first release failed on it.
+The tools, the shared config files and most tasks come from
+[bootstrap](https://github.com/virajp/bootstrap). Its values are in
+`.config/bootstrap/`, and `mise run setup:configs` syncs the shared files again.
+A file with the `Synced from bootstrap` header is not edited here: the next sync
+writes it again. The mise config of each tool is in
+`.config/mise/conf.d/<tool>/mise.<env>.toml`, one file per environment (`dev`,
+`ci`). The tools and env values that no bootstrap tool has are in the
+repository-owned `.config/mise/conf.d/zz-repo/mise.<env>.toml`.
 
 ## The tasks
 
 ```sh
 mise run code:test         # the suite — cargo test --features schema
-mise run code:lint         # clippy, -D warnings
-mise run code:format       # dprint
+mise run code --all        # format, lint and security scan of every file
+mise run code:lint --all   # clippy (-D warnings), actionlint, shellcheck, linter
+mise run code:format --all # dprint
 mise run code:schema       # regenerate schemas/claude-status.schema.json
-mise run code:sec          # gitleaks + grype
-mise run code:toolchain    # dev and CI agree on the shared tools
+mise run code:sec          # gitleaks, grype, osv-scanner
 mise run build:statusline  # the bar
 mise run build:all         # the whole publishable set — today, just the bar
 ```
@@ -116,6 +117,14 @@ that downloads another artifact does not claim to *be* it. They were one number
 while the package carried the binary; [the reversal](docs/decisions.md) records
 why that stopped being right.
 
+To cut a release, merge `develop` into `main` with `mise run git:merge:main`,
+then, on `main`:
+
+```sh
+mise run release:claude-status:prod # release:preflight, then tags and pushes v*
+mise run release:site:prod          # tags and pushes site-v<N+1> if site/ changed
+```
+
 **So a release bumps two manifests.** npm cannot republish a version, and the
 installer is published on every binary release, so it needs a new number each
 time. Forget it and npm refuses the publish; the binary release is complete and
@@ -174,8 +183,8 @@ cp .config/homebrew/claude-status.rb \
   "$(brew --repo scratch/verify)/Formula/claude-status.rb"
 brew style scratch/verify
 brew audit --strict --formula scratch/verify/claude-status
-brew info --formula scratch/verify/claude-status   # the caveats, without installing
-brew untap scratch/verify                          # do not skip this
+brew info --formula scratch/verify/claude-status # the caveats, without installing
+brew untap scratch/verify                        # do not skip this
 ```
 
 `/opt/homebrew` is shared across every worktree and checkout on the machine, so
@@ -234,7 +243,7 @@ digest="$(digest_for SHA256SUMS "$name")"
 
 # Renders the whole formula into a checkout of the tap.
 render_formula .config/homebrew/claude-status.rb "$url" "$digest" \
-  <tap-checkout>/Formula/claude-status.rb
+  < tap-checkout > /Formula/claude-status.rb
 ```
 
 Then commit and push in the tap checkout. Verify first, in the tap:
@@ -252,9 +261,10 @@ the url out of the release, as above, is the only thing that prevents it.
 
 ## Conventions
 
-- **Commits** follow `.config/git-conventional-commits.yaml`. The scope list
-  there is authoritative — pre-commit rejects anything else, so do not invent
-  one.
+- **Commits** follow `.config/git-conventional-commits.yaml`, which bootstrap
+  writes from `scopes` of `[commits]` in `.config/bootstrap/repo.toml`. That
+  list is authoritative — the commit-msg hook rejects anything else, so do not
+  invent one.
 - **Formatting** is dprint's job and **correctness** is clippy's; the two do not
   overlap. `mise run code:format` and `mise run code:lint`.
 - **Docs** go to whichever of three homes fits, and **no document restates

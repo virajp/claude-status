@@ -1,0 +1,10 @@
+# The mise config of this repository for `MISE_ENV=ci`. This repository owns the
+# file: the sync writes it only when it is missing, and the next sync keeps it.
+
+[tools]
+# release.yml generates the release notes with this CLI. No bootstrap tool
+# installs it: the git tool ships only its commit-msg hook.
+"npm:git-conventional-commits" = { version = "latest" }
+
+[env]
+CLOUDFLARE_ACCOUNT_ID = "56702e03820fd6b69ff032c468913b23"

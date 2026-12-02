@@ -108,7 +108,10 @@ fn write_bytes_atomic(path: &Path, bytes: &[u8], mode: Option<u32>) -> std::io::
     let dir = path.parent().unwrap_or(Path::new("."));
     fs::create_dir_all(dir)?;
 
-    let file_name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let file_name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let tmp = dir.join(format!("{file_name}.{}.tmp", std::process::id()));
 
     let write = || -> std::io::Result<()> {
@@ -200,7 +203,10 @@ mod tests {
     #[test]
     fn objects_merge_key_by_key() {
         assert_eq!(
-            merged(json!({ "a": 1, "b": { "c": 2, "d": 3 } }), json!({ "b": { "d": 4, "e": 5 } })),
+            merged(
+                json!({ "a": 1, "b": { "c": 2, "d": 3 } }),
+                json!({ "b": { "d": 4, "e": 5 } })
+            ),
             json!({ "a": 1, "b": { "c": 2, "d": 4, "e": 5 } }),
         );
     }
@@ -209,7 +215,10 @@ mod tests {
     fn arrays_replace_wholesale() {
         // A repo overriding `lines` replaces the layout; it does not append.
         assert_eq!(
-            merged(json!({ "lines": [[ "model", "cost" ], [ "branch" ]] }), json!({ "lines": [[ "model" ]] })),
+            merged(
+                json!({ "lines": [[ "model", "cost" ], [ "branch" ]] }),
+                json!({ "lines": [[ "model" ]] })
+            ),
             json!({ "lines": [[ "model" ]] }),
         );
     }
@@ -217,13 +226,19 @@ mod tests {
     #[test]
     fn scalars_replace_wholesale() {
         assert_eq!(merged(json!({ "a": { "b": 1 } }), json!({ "a": 7 })), json!({ "a": 7 }));
-        assert_eq!(merged(json!({ "a": 1 }), json!({ "a": { "b": 2 } })), json!({ "a": { "b": 2 } }));
+        assert_eq!(
+            merged(json!({ "a": 1 }), json!({ "a": { "b": 2 } })),
+            json!({ "a": { "b": 2 } })
+        );
     }
 
     #[test]
     fn an_explicit_null_replaces() {
         assert_eq!(merged(json!({ "a": 1 }), json!({ "a": null })), json!({ "a": null }));
-        assert_eq!(merged(json!({ "a": { "b": 1 } }), json!({ "a": null })), json!({ "a": null }));
+        assert_eq!(
+            merged(json!({ "a": { "b": 1 } }), json!({ "a": null })),
+            json!({ "a": null })
+        );
     }
 
     #[test]
@@ -240,18 +255,36 @@ mod tests {
     fn prototype_keys_are_skipped_at_every_depth() {
         for key in FORBIDDEN_KEYS {
             // Reached by recursion, because both sides hold an object here.
-            let out = merged(json!({ "deep": { "nested": {} } }), json!({ "deep": { "nested": { key: 1, "ok": 2 } } }));
-            assert_eq!(out.pointer(&format!("/deep/nested/{key}")), None, "`{key}` survived a recursive merge");
+            let out = merged(
+                json!({ "deep": { "nested": {} } }),
+                json!({ "deep": { "nested": { key: 1, "ok": 2 } } }),
+            );
+            assert_eq!(
+                out.pointer(&format!("/deep/nested/{key}")),
+                None,
+                "`{key}` survived a recursive merge"
+            );
             assert_eq!(out.pointer("/deep/nested/ok"), Some(&json!(2)));
 
             // Reached by wholesale replacement, where no recursion happens.
-            let out = merged(json!({ "deep": 1 }), json!({ "deep": { "nested": { key: 1, "ok": 2 } } }));
-            assert_eq!(out.pointer(&format!("/deep/nested/{key}")), None, "`{key}` survived a replacement");
+            let out = merged(
+                json!({ "deep": 1 }),
+                json!({ "deep": { "nested": { key: 1, "ok": 2 } } }),
+            );
+            assert_eq!(
+                out.pointer(&format!("/deep/nested/{key}")),
+                None,
+                "`{key}` survived a replacement"
+            );
             assert_eq!(out.pointer("/deep/nested/ok"), Some(&json!(2)));
 
             // And inside an array, which also replaces wholesale.
             let out = merged(json!({}), json!({ "list": [{ key: 1, "ok": 2 }] }));
-            assert_eq!(out.pointer(&format!("/list/0/{key}")), None, "`{key}` survived inside an array");
+            assert_eq!(
+                out.pointer(&format!("/list/0/{key}")),
+                None,
+                "`{key}` survived inside an array"
+            );
             assert_eq!(out.pointer("/list/0/ok"), Some(&json!(2)));
         }
     }

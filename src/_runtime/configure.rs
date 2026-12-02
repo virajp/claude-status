@@ -91,7 +91,11 @@ pub(crate) fn run(dry_run: bool, unknown: &[String]) -> Outcome {
     // asked for a preview. A destructive flag does not get to guess.
     if !unknown.is_empty() {
         let named: Vec<String> = unknown.iter().map(|a| quote(a)).collect();
-        return refuse(&format!("unrecognised argument{}: {}", plural(unknown.len()), named.join(", ")));
+        return refuse(&format!(
+            "unrecognised argument{}: {}",
+            plural(unknown.len()),
+            named.join(", ")
+        ));
     }
 
     let Some(home) = home() else {
@@ -118,11 +122,14 @@ pub(crate) fn run(dry_run: bool, unknown: &[String]) -> Outcome {
     // own previous install.
     for change in &wiring.changes {
         if let Some(replaced) = &change.replaced {
-            crate::_shared::diag(Health::Warn, &format!(
-                "claude-status: replacing the {} you had set: {}",
-                change.key,
-                quote(replaced),
-            ));
+            crate::_shared::diag(
+                Health::Warn,
+                &format!(
+                    "claude-status: replacing the {} you had set: {}",
+                    change.key,
+                    quote(replaced),
+                ),
+            );
         }
     }
 
@@ -220,8 +227,14 @@ fn read_settings(path: &Path) -> Result<Value, String> {
 /// A refusal: nothing on stdout, the reason on stderr, and a non-zero exit so a
 /// script can tell.
 fn refuse(reason: &str) -> Outcome {
-    crate::_shared::diag(Health::Bad, &format!("claude-status: refusing to configure — {reason} (run --help)"));
-    Outcome { stdout: String::new(), code: 1 }
+    crate::_shared::diag(
+        Health::Bad,
+        &format!("claude-status: refusing to configure — {reason} (run --help)"),
+    );
+    Outcome {
+        stdout: String::new(),
+        code: 1,
+    }
 }
 
 fn plural(n: usize) -> &'static str {
@@ -314,7 +327,9 @@ fn report_write(out: &mut Marked, path: &Path, home: &Path, wiring: &Wiring, dry
     // re-tighten after the fact leaves the user's `env` block world-readable for
     // the length of the write — and a signal in that window strands a
     // world-readable copy on disk permanently. See `write_json_atomic_pretty_mode`.
-    let mode = existing.as_ref().map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()));
+    let mode = existing
+        .as_ref()
+        .map(|m| std::os::unix::fs::PermissionsExt::mode(&m.permissions()));
     warn_if_hardlinked(existing.as_ref(), &target, home, dry_run);
 
     if dry_run {
@@ -328,9 +343,12 @@ fn report_write(out: &mut Marked, path: &Path, home: &Path, wiring: &Wiring, dry
             true
         }
         Err(e) => {
-            crate::_shared::diag(Health::Bad, &format!("claude-status: could not write {} — {e}", tilde(path, home)));
+            crate::_shared::diag(
+                Health::Bad,
+                &format!("claude-status: could not write {} — {e}", tilde(path, home)),
+            );
             let _ = writeln!(out, "  FAILED to write {}", tilde(path, home));
-        out.mark(Health::Bad);
+            out.mark(Health::Bad);
             false
         }
     }
@@ -369,12 +387,15 @@ fn warn_if_hardlinked(existing: Option<&std::fs::Metadata>, target: &Path, home:
     if links >= 2 {
         // A symlink is *not* this case and must not warn: it was resolved
         // above, so `target` is the real file and its own link count is read.
-        crate::_shared::diag(Health::Warn, &format!(
-            "claude-status: {} has {links} hard links — the write replaces the file, so the other name{} {tense} \
+        crate::_shared::diag(
+            Health::Warn,
+            &format!(
+                "claude-status: {} has {links} hard links — the write replaces the file, so the other name{} {tense} \
              stop tracking it",
-            tilde(target, home),
-            if links > 2 { "s" } else { "" },
-        ));
+                tilde(target, home),
+                if links > 2 { "s" } else { "" },
+            ),
+        );
     }
 
     // **A read-only file is replaced anyway**, and the same rule applies to
@@ -391,11 +412,14 @@ fn warn_if_hardlinked(existing: Option<&std::fs::Metadata>, target: &Path, home:
     // consequence the output would otherwise hide completely.
     let writable = existing.is_none_or(|m| m.permissions().mode() & 0o200 != 0);
     if !writable {
-        crate::_shared::diag(Health::Warn, &format!(
-            "claude-status: {} is read-only — an atomic replace needs no write permission on the file, so it {tense} \
+        crate::_shared::diag(
+            Health::Warn,
+            &format!(
+                "claude-status: {} is read-only — an atomic replace needs no write permission on the file, so it {tense} \
              be rewritten anyway (its mode is preserved)",
-            tilde(target, home),
-        ));
+                tilde(target, home),
+            ),
+        );
     }
 }
 
@@ -443,7 +467,10 @@ fn report_seed(out: &mut Marked, path: &Path, home: &Path, dry_run: bool) -> boo
         return true;
     }
     if dry_run {
-        let _ = writeln!(out, "  {WOULD}create it, holding a \"{SCHEMA_KEY}\" pointer and nothing else");
+        let _ = writeln!(
+            out,
+            "  {WOULD}create it, holding a \"{SCHEMA_KEY}\" pointer and nothing else"
+        );
         return true;
     }
     // **`Config::default()`, never the loaded config**, and the difference is
@@ -473,7 +500,10 @@ fn report_seed(out: &mut Marked, path: &Path, home: &Path, dry_run: bool) -> boo
             // the report "is the thing people paste into an issue, and the
             // username is the one part of these paths that is nobody's
             // business" — which a bare `display()` here quietly undid.
-            crate::_shared::diag(Health::Bad, &format!("claude-status: could not write {} — {e}", tilde(path, home)));
+            crate::_shared::diag(
+                Health::Bad,
+                &format!("claude-status: could not write {} — {e}", tilde(path, home)),
+            );
             let _ = writeln!(out, "  FAILED to create it");
             out.mark(Health::Bad);
             false
@@ -546,7 +576,10 @@ mod tests {
         let settings = read(&settings_path(home.path()));
         assert_eq!(settings["statusLine"]["command"], "claude-status --statusline");
         assert_eq!(settings["subagentStatusLine"]["command"], "claude-status --subagent");
-        assert_eq!(settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"], "claude-status --caps-hook");
+        assert_eq!(
+            settings["hooks"]["PostToolUse"][0]["hooks"][0]["command"],
+            "claude-status --caps-hook"
+        );
     }
 
     /// The single most dangerous behaviour in the code being ported. The
@@ -556,22 +589,36 @@ mod tests {
         let broken = r#"{ "model": "opus", "permissions": { "allow": [] },, }"#;
         let (home, outcome) = configure_in(Some(broken), false);
 
-        assert_eq!(outcome.code, 1, "a file this tool cannot read must not be a file it writes");
+        assert_eq!(
+            outcome.code, 1,
+            "a file this tool cannot read must not be a file it writes"
+        );
         assert_eq!(outcome.stdout, "", "and it must not claim to have done anything");
         assert_eq!(
             std::fs::read_to_string(settings_path(home.path())).unwrap(),
             broken,
             "the user's settings.json was rewritten",
         );
-        assert!(!layers::user_config_path(home.path()).exists(), "a refusal writes nothing at all, not even the seed");
+        assert!(
+            !layers::user_config_path(home.path()).exists(),
+            "a refusal writes nothing at all, not even the seed"
+        );
     }
 
     #[test]
     fn a_shape_the_merge_cannot_read_is_refused_with_the_file_named() {
-        for body in [r#"[1, 2, 3]"#, r#"{ "hooks": "all" }"#, r#"{ "hooks": { "PostToolUse": {} } }"#] {
+        for body in [
+            r#"[1, 2, 3]"#,
+            r#"{ "hooks": "all" }"#,
+            r#"{ "hooks": { "PostToolUse": {} } }"#,
+        ] {
             let (home, outcome) = configure_in(Some(body), false);
             assert_eq!(outcome.code, 1, "{body} was wired rather than refused");
-            assert_eq!(std::fs::read_to_string(settings_path(home.path())).unwrap(), body, "{body} was rewritten");
+            assert_eq!(
+                std::fs::read_to_string(settings_path(home.path())).unwrap(),
+                body,
+                "{body} was rewritten"
+            );
         }
     }
 
@@ -590,14 +637,21 @@ mod tests {
         let (home, outcome) = configure_in(Some(r#"{ "model": "opus" }"#), true);
 
         assert_eq!(outcome.code, 0);
-        assert!(outcome.stdout.contains("would write"), "a dry run must be distinguishable: {}", outcome.stdout);
+        assert!(
+            outcome.stdout.contains("would write"),
+            "a dry run must be distinguishable: {}",
+            outcome.stdout
+        );
         assert!(outcome.stdout.contains("would create"), "{}", outcome.stdout);
         assert_eq!(
             std::fs::read_to_string(settings_path(home.path())).unwrap(),
             r#"{ "model": "opus" }"#,
             "a dry run wrote to settings.json",
         );
-        assert!(!layers::user_config_path(home.path()).exists(), "a dry run seeded a config");
+        assert!(
+            !layers::user_config_path(home.path()).exists(),
+            "a dry run seeded a config"
+        );
     }
 
     /// **Criterion 6.** Seeded only when absent, and never touched afterwards.
@@ -623,7 +677,11 @@ mod tests {
         let outcome = run(false, &[]);
 
         assert_eq!(outcome.code, 0);
-        assert_eq!(std::fs::read_to_string(&path).unwrap(), body, "an existing config was touched");
+        assert_eq!(
+            std::fs::read_to_string(&path).unwrap(),
+            body,
+            "an existing config was touched"
+        );
         assert!(outcome.stdout.contains("already there"), "{}", outcome.stdout);
     }
 
@@ -648,7 +706,10 @@ mod tests {
 
         let after = read(&settings_path(home.path()));
         assert_eq!(after["model"], "opus");
-        assert_eq!(after["permissions"], serde_json::json!({ "allow": ["Bash(ls:*)"], "deny": [] }));
+        assert_eq!(
+            after["permissions"],
+            serde_json::json!({ "allow": ["Bash(ls:*)"], "deny": [] })
+        );
         assert_eq!(after["hooks"]["PreToolUse"][0]["hooks"][0]["command"], "/usr/bin/audit");
 
         let groups = after["hooks"]["PostToolUse"].as_array().unwrap();
@@ -667,7 +728,10 @@ mod tests {
         );
 
         assert!(outcome.stdout.contains("REPLACED"), "{}", outcome.stdout);
-        assert_eq!(read(&settings_path(home.path()))["statusLine"]["command"], "claude-status --statusline");
+        assert_eq!(
+            read(&settings_path(home.path()))["statusLine"]["command"],
+            "claude-status --statusline"
+        );
     }
 
     /// **Criterion 3**, end to end and over **three** runs, because a hook list
@@ -703,8 +767,16 @@ mod tests {
     fn a_quoted_back_value_is_sanitized_and_bounded() {
         let hostile = format!("\u{1b}[2J{}", "x".repeat(QUOTE_LIMIT * 3));
         let quoted = quote(&hostile);
-        assert!(!quoted.contains('\u{1b}'), "an escape survived: {}", quoted.escape_debug());
-        assert!(quoted.chars().count() <= QUOTE_LIMIT + 1, "unbounded: {} chars", quoted.chars().count());
+        assert!(
+            !quoted.contains('\u{1b}'),
+            "an escape survived: {}",
+            quoted.escape_debug()
+        );
+        assert!(
+            quoted.chars().count() <= QUOTE_LIMIT + 1,
+            "unbounded: {} chars",
+            quoted.chars().count()
+        );
         assert!(quoted.ends_with('…'), "a truncation must say so: {quoted}");
     }
 
@@ -716,7 +788,10 @@ mod tests {
     #[test]
     fn tilde_hides_the_username_and_leaves_paths_outside_home_alone() {
         let home = Path::new("/Users/someone");
-        assert_eq!(tilde(&home.join(".claude").join("settings.json"), home), "~/.claude/settings.json");
+        assert_eq!(
+            tilde(&home.join(".claude").join("settings.json"), home),
+            "~/.claude/settings.json"
+        );
         assert_eq!(tilde(Path::new("/etc/hosts"), home), "/etc/hosts");
     }
 }

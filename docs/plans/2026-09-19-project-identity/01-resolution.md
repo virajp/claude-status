@@ -83,7 +83,8 @@ main). "Parent repo" / "Outermost" (submodules). "origin only".
      segment; every other field describes the checkout `cwd` is in".
    - Add `pub fn project(root: &Path) -> Option<Project>`. Steps, each a small
      private fn with its own test:
-     - `identity_root(root) -> (PathBuf /*identity*/, PathBuf /*common git dir*/)`:
+     - `identity_root(root) -> (PathBuf /*identity*/, PathBuf /*common git
+       dir*/)`:
        implement ruling 2 exactly. Reuse the `gitdir:` parsing at `:122`
        (extract it into a private
        `fn gitdir_pointer(dot_git: &Path) ->
@@ -148,7 +149,8 @@ main). "Parent repo" / "Outermost" (submodules). "origin only".
        `Github`, `"acme/widget"`, identity root `<tmp>/main`; **and**
        `find_root_and_branch(&wt).0 == Some(wt)`.
      - `a_linked_worktree_of_a_bare_main_strips_the_dot_git_suffix` —
-       `<tmp>/src/repo.git/{HEAD,config(no origin),worktrees/wt/{HEAD,commondir=../..}}`,
+       `<tmp>/src/repo.git/{HEAD,config(no
+       origin),worktrees/wt/{HEAD,commondir=../..}}`,
        `<tmp>/wt/.git` pointer; expect `Git`, `"src/repo"`.
      - `a_submodule_names_its_superproject` —
        `<tmp>/acme/super/.git/{HEAD,config(origin github acme/super)}`,

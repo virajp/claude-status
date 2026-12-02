@@ -15,8 +15,10 @@ use crate::render::powerline::Segment;
 use crate::time::to_epoch_ms;
 
 /// Every segment id the bar knows.
-pub const KNOWN: [&str; 12] =
-    ["model", "context", "rl5h", "rl7d", "rl7dm", "session", "cost", "spend", "duration", "project", "worktree", "branch"];
+pub const KNOWN: [&str; 12] = [
+    "model", "context", "rl5h", "rl7d", "rl7dm", "session", "cost", "spend", "duration", "project", "worktree",
+    "branch",
+];
 
 /// Builds one line's segments, dropping every one that omits.
 pub fn build_line(
@@ -27,7 +29,10 @@ pub fn build_line(
     spend: Option<&str>,
     models: Option<&str>,
 ) -> Vec<Segment> {
-    entries.iter().filter_map(|entry| build(entry, facts, git, config, spend, models)).collect()
+    entries
+        .iter()
+        .filter_map(|entry| build(entry, facts, git, config, spend, models))
+        .collect()
 }
 
 fn build(
@@ -44,12 +49,17 @@ fn build(
 
     if !KNOWN.contains(&id) {
         // Warn and omit. Never fail the render, and never touch stdout.
-        crate::_shared::diag(crate::_shared::paint::Health::Warn, &format!("statusline: unknown segment {id:?}"));
+        crate::_shared::diag(
+            crate::_shared::paint::Health::Warn,
+            &format!("statusline: unknown segment {id:?}"),
+        );
         return None;
     }
 
     // A panicking builder costs its own segment and nothing else.
-    let text = catch_unwind(AssertUnwindSafe(|| text_for(id, facts, git, config, spend, models))).ok().flatten()?;
+    let text = catch_unwind(AssertUnwindSafe(|| text_for(id, facts, git, config, spend, models)))
+        .ok()
+        .flatten()?;
     // Every segment's text passes through here, which is why the filter lives
     // at this one point rather than in each builder.
     let text = super::sanitize(&text);
@@ -105,15 +115,24 @@ fn text_for(
         // Resolved beside `spend`, from the same cache; `None` when the seat
         // has no per-model window.
         "rl7dm" => models.map(str::to_string),
-        "session" => facts.session_name.as_ref().map(|name| format!("{} {name}", sym("session"))),
+        "session" => facts
+            .session_name
+            .as_ref()
+            .map(|name| format!("{} {name}", sym("session"))),
         // Never omits: an absent cost renders zero.
-        "cost" => Some(format!("{} ${}", sym("cost"), to_fixed(facts.cost_usd.unwrap_or(0.0), 2))),
+        "cost" => Some(format!(
+            "{} ${}",
+            sym("cost"),
+            to_fixed(facts.cost_usd.unwrap_or(0.0), 2)
+        )),
         // Resolved before the render began, because gate 1 has to be answered
         // before the cache is opened. `None` means one of the four gates hid
         // it, and the segment omits like any other.
         "spend" => spend.map(str::to_string),
         // Omitted only when absent — `0` renders `0s`.
-        "duration" => facts.duration_ms.map(|ms| format!("{} {}", sym("duration"), human_duration(Some(ms)))),
+        "duration" => facts
+            .duration_ms
+            .map(|ms| format!("{} {}", sym("duration"), human_duration(Some(ms)))),
         "project" => project(git, config),
         "worktree" => git
             .worktree_subpath
@@ -175,7 +194,12 @@ fn model(facts: &MainFacts, config: &Config) -> String {
 ///
 /// Never omits: with no data at all it renders an empty gauge and `?/? (0%)`.
 fn context(facts: &MainFacts, config: &Config) -> String {
-    let bar = gauge(facts.ctx_pct, config.gauge.width, &config.gauge.filled, &config.gauge.empty);
+    let bar = gauge(
+        facts.ctx_pct,
+        config.gauge.width,
+        &config.gauge.filled,
+        &config.gauge.empty,
+    );
     let pct = facts.ctx_pct.unwrap_or(0.0).round();
     format!(
         "{} {bar} {}/{} ({pct}%)",
@@ -193,12 +217,15 @@ fn rate_limit(limit: &RateLimit, now_ms: i64, symbol: &str, config: &Config) -> 
     let pct = limit.used_pct?;
     let mut out = format!("{symbol} {}%", to_fixed(pct, 0));
 
-    let resets_in = limit.resets_at.as_ref().and_then(to_epoch_ms).and_then(|ms| human_reset_in(Some(ms), now_ms));
+    let resets_in = limit
+        .resets_at
+        .as_ref()
+        .and_then(to_epoch_ms)
+        .and_then(|ms| human_reset_in(Some(ms), now_ms));
     if let Some(resets_in) = resets_in {
         out.push_str(&format!(" {} {resets_in}", config.symbol("reset")));
     }
-    out
-        .into()
+    out.into()
 }
 
 /// `{worktree} {branch} main ↑ ±`, where every part except the branch glyph and
@@ -242,8 +269,8 @@ mod tests {
     use serde_json::json;
 
     use super::*;
-    use crate::git::Project;
     use crate::config::layers;
+    use crate::git::Project;
 
     fn config() -> Config {
         layers::load(None, None).config
@@ -270,8 +297,14 @@ mod tests {
             ctx_pct: Some(26.0),
             ctx_size: Some(1_000_000.0),
             ctx_used: Some(259_000.0),
-            five_hour: RateLimit { used_pct: Some(7.0), resets_at: Some(json!(1_774_200_000i64)) },
-            seven_day: RateLimit { used_pct: Some(1.0), resets_at: Some(json!(1_774_600_000i64)) },
+            five_hour: RateLimit {
+                used_pct: Some(7.0),
+                resets_at: Some(json!(1_774_200_000i64)),
+            },
+            seven_day: RateLimit {
+                used_pct: Some(1.0),
+                resets_at: Some(json!(1_774_600_000i64)),
+            },
             ..Default::default()
         }
     }
@@ -301,26 +334,44 @@ mod tests {
         let expected = format!("{} Claude", c.symbol("model"));
         assert_eq!(model(&MainFacts::default(), &c), expected);
         // Including when the display name resolved to the empty string.
-        assert_eq!(model(&MainFacts { model: Some(String::new()), ..Default::default() }, &c), expected);
+        assert_eq!(
+            model(
+                &MainFacts {
+                    model: Some(String::new()),
+                    ..Default::default()
+                },
+                &c
+            ),
+            expected
+        );
     }
 
     #[test]
     fn model_drops_an_empty_effort() {
         let c = config();
-        let f = MainFacts { effort: Some(String::new()), ..facts() };
+        let f = MainFacts {
+            effort: Some(String::new()),
+            ..facts()
+        };
         assert_eq!(model(&f, &c), format!("{} Opus 5", c.symbol("model")));
     }
 
     #[test]
     fn context_renders_the_gauge_and_both_token_counts() {
         let c = config();
-        assert_eq!(context(&facts(), &c), format!("{} ▰▰▰▱▱▱▱▱▱▱ 259k/1M (26%)", c.symbol("context")));
+        assert_eq!(
+            context(&facts(), &c),
+            format!("{} ▰▰▰▱▱▱▱▱▱▱ 259k/1M (26%)", c.symbol("context"))
+        );
     }
 
     #[test]
     fn context_with_no_data_still_renders() {
         let c = config();
-        assert_eq!(context(&MainFacts::default(), &c), format!("{} ▱▱▱▱▱▱▱▱▱▱ ?/? (0%)", c.symbol("context")));
+        assert_eq!(
+            context(&MainFacts::default(), &c),
+            format!("{} ▱▱▱▱▱▱▱▱▱▱ ?/? (0%)", c.symbol("context"))
+        );
     }
 
     #[test]
@@ -335,22 +386,37 @@ mod tests {
         let c = config();
         let mut f = facts();
         f.five_hour.resets_at = Some(json!("not a date"));
-        assert_eq!(text("rl5h", &f, &GitFacts::default()).unwrap(), format!("{} 7%", c.symbol("win5h")));
+        assert_eq!(
+            text("rl5h", &f, &GitFacts::default()).unwrap(),
+            format!("{} 7%", c.symbol("win5h"))
+        );
 
         f.five_hour.resets_at = None;
-        assert_eq!(text("rl5h", &f, &GitFacts::default()).unwrap(), format!("{} 7%", c.symbol("win5h")));
+        assert_eq!(
+            text("rl5h", &f, &GitFacts::default()).unwrap(),
+            format!("{} 7%", c.symbol("win5h"))
+        );
     }
 
     #[test]
     fn a_rate_limit_omits_without_a_percentage() {
-        let f = MainFacts { five_hour: RateLimit { used_pct: None, resets_at: Some(json!(1)) }, ..facts() };
+        let f = MainFacts {
+            five_hour: RateLimit {
+                used_pct: None,
+                resets_at: Some(json!(1)),
+            },
+            ..facts()
+        };
         assert_eq!(text("rl5h", &f, &GitFacts::default()), None);
     }
 
     #[test]
     fn cost_renders_zero_rather_than_omitting() {
         let c = config();
-        assert_eq!(text("cost", &facts(), &GitFacts::default()).unwrap(), format!("{} $46.51", c.symbol("cost")));
+        assert_eq!(
+            text("cost", &facts(), &GitFacts::default()).unwrap(),
+            format!("{} $46.51", c.symbol("cost"))
+        );
         let out = text("cost", &MainFacts::default(), &GitFacts::default()).unwrap();
         assert_eq!(out, format!("{} $0.00", c.symbol("cost")), "never omits");
     }
@@ -361,8 +427,14 @@ mod tests {
         let out = text("duration", &facts(), &GitFacts::default()).unwrap();
         assert_eq!(out, format!("{} 9hr 19m", c.symbol("duration")));
 
-        let zero = MainFacts { duration_ms: Some(0.0), ..Default::default() };
-        assert_eq!(text("duration", &zero, &GitFacts::default()).unwrap(), format!("{} 0s", c.symbol("duration")));
+        let zero = MainFacts {
+            duration_ms: Some(0.0),
+            ..Default::default()
+        };
+        assert_eq!(
+            text("duration", &zero, &GitFacts::default()).unwrap(),
+            format!("{} 0s", c.symbol("duration"))
+        );
 
         assert_eq!(text("duration", &MainFacts::default(), &GitFacts::default()), None);
     }
@@ -379,7 +451,14 @@ mod tests {
     }
 
     fn identified(kind: ProjectKind) -> GitFacts {
-        GitFacts { project: Some(Project { kind, name: "acme/widget".into(), root: "/x".into() }), ..Default::default() }
+        GitFacts {
+            project: Some(Project {
+                kind,
+                name: "acme/widget".into(),
+                root: "/x".into(),
+            }),
+            ..Default::default()
+        }
     }
 
     #[test]
@@ -399,7 +478,14 @@ mod tests {
     #[test]
     fn project_name_replaces_the_text_but_not_the_glyph() {
         let named = Config::new(json!({ "symbols": project_symbols(), "projectName": "renamed" }));
-        let out = text_for("project", &MainFacts::default(), &identified(ProjectKind::Github), &named, None, None);
+        let out = text_for(
+            "project",
+            &MainFacts::default(),
+            &identified(ProjectKind::Github),
+            &named,
+            None,
+            None,
+        );
         assert_eq!(out, Some("H renamed".to_string()));
     }
 
@@ -407,16 +493,29 @@ mod tests {
     fn project_omits_without_an_identity() {
         let c = Config::new(json!({ "symbols": project_symbols() }));
         // Outside a repository there is nothing to identify.
-        assert_eq!(text_for("project", &MainFacts::default(), &GitFacts::default(), &c, None, None), None);
+        assert_eq!(
+            text_for("project", &MainFacts::default(), &GitFacts::default(), &c, None, None),
+            None
+        );
         // A root alone no longer draws anything.
-        let root_only = GitFacts { root: Some("/x".into()), project: None, ..Default::default() };
-        assert_eq!(text_for("project", &MainFacts::default(), &root_only, &c, None, None), None);
+        let root_only = GitFacts {
+            root: Some("/x".into()),
+            project: None,
+            ..Default::default()
+        };
+        assert_eq!(
+            text_for("project", &MainFacts::default(), &root_only, &c, None, None),
+            None
+        );
     }
 
     #[test]
     fn worktree_carries_both_glyphs() {
         let c = config();
-        let git = GitFacts { worktree_subpath: Some("main-bar".into()), ..Default::default() };
+        let git = GitFacts {
+            worktree_subpath: Some("main-bar".into()),
+            ..Default::default()
+        };
         let out = text("worktree", &MainFacts::default(), &git).unwrap();
         assert_eq!(out, format!("{} {} main-bar", c.symbol("worktree"), c.symbol("folder")));
 
@@ -426,17 +525,39 @@ mod tests {
     #[test]
     fn branch_assembles_its_conditional_parts() {
         let c = config();
-        let base = GitFacts { branch: Some("main".into()), ..Default::default() };
+        let base = GitFacts {
+            branch: Some("main".into()),
+            ..Default::default()
+        };
 
         assert_eq!(branch(&base, &c).unwrap(), format!("{} main", c.symbol("branch")));
 
-        let ahead = GitFacts { ahead: true, ..base.clone() };
-        assert_eq!(branch(&ahead, &c).unwrap(), format!("{} main {}", c.symbol("branch"), c.symbol("ahead")));
+        let ahead = GitFacts {
+            ahead: true,
+            ..base.clone()
+        };
+        assert_eq!(
+            branch(&ahead, &c).unwrap(),
+            format!("{} main {}", c.symbol("branch"), c.symbol("ahead"))
+        );
 
-        let dirty = GitFacts { additions: 3, deletions: 1, ..base.clone() };
-        assert_eq!(branch(&dirty, &c).unwrap(), format!("{} main {}", c.symbol("branch"), c.symbol("dirtyMix")));
+        let dirty = GitFacts {
+            additions: 3,
+            deletions: 1,
+            ..base.clone()
+        };
+        assert_eq!(
+            branch(&dirty, &c).unwrap(),
+            format!("{} main {}", c.symbol("branch"), c.symbol("dirtyMix"))
+        );
 
-        let all = GitFacts { ahead: true, additions: 3, deletions: 1, worktree_subpath: Some("wt".into()), ..base };
+        let all = GitFacts {
+            ahead: true,
+            additions: 3,
+            deletions: 1,
+            worktree_subpath: Some("wt".into()),
+            ..base
+        };
         assert_eq!(
             branch(&all, &c).unwrap(),
             format!(
@@ -453,7 +574,12 @@ mod tests {
     fn branch_picks_the_right_dirty_marker() {
         let c = config();
         let at = |a, d| {
-            let g = GitFacts { branch: Some("m".into()), additions: a, deletions: d, ..Default::default() };
+            let g = GitFacts {
+                branch: Some("m".into()),
+                additions: a,
+                deletions: d,
+                ..Default::default()
+            };
             branch(&g, &c).unwrap()
         };
         assert!(at(3, 1).ends_with(c.symbol("dirtyMix")));
@@ -469,9 +595,20 @@ mod tests {
 
     #[test]
     fn spend_draws_what_it_was_given_and_omits_without_it() {
-        assert_eq!(text("spend", &facts(), &GitFacts::default()), None, "a gated-off spend omits");
         assert_eq!(
-            text_for("spend", &facts(), &GitFacts::default(), &config(), Some("$ 1/2 (50%)"), None),
+            text("spend", &facts(), &GitFacts::default()),
+            None,
+            "a gated-off spend omits"
+        );
+        assert_eq!(
+            text_for(
+                "spend",
+                &facts(),
+                &GitFacts::default(),
+                &config(),
+                Some("$ 1/2 (50%)"),
+                None
+            ),
             Some("$ 1/2 (50%)".to_string()),
             "and a resolved one is passed through verbatim",
         );
@@ -479,16 +616,34 @@ mod tests {
 
     #[test]
     fn rl7dm_is_the_resolved_models_text_or_omits() {
-        assert_eq!(text("rl7dm", &facts(), &GitFacts::default()), None, "no model window omits");
         assert_eq!(
-            text_for("rl7dm", &facts(), &GitFacts::default(), &config(), None, Some("Fable 12%")),
+            text("rl7dm", &facts(), &GitFacts::default()),
+            None,
+            "no model window omits"
+        );
+        assert_eq!(
+            text_for(
+                "rl7dm",
+                &facts(),
+                &GitFacts::default(),
+                &config(),
+                None,
+                Some("Fable 12%")
+            ),
             Some("Fable 12%".to_string()),
         );
     }
 
     #[test]
     fn an_unknown_segment_warns_and_omits() {
-        let built = build(&entry(json!("nosuchsegment")), &facts(), &GitFacts::default(), &config(), None, None);
+        let built = build(
+            &entry(json!("nosuchsegment")),
+            &facts(),
+            &GitFacts::default(),
+            &config(),
+            None,
+            None,
+        );
         assert!(built.is_none());
     }
 
@@ -504,18 +659,34 @@ mod tests {
         assert!(default.bold);
 
         // Inline wins.
-        let inline = build(&entry(json!({ "name": "model", "bg": "red", "bold": false })), &f, &g, &c, None, None).unwrap();
+        let inline = build(
+            &entry(json!({ "name": "model", "bg": "red", "bold": false })),
+            &f,
+            &g,
+            &c,
+            None,
+            None,
+        )
+        .unwrap();
         assert_eq!(inline.bg, [204, 36, 29]);
         assert!(!inline.bold);
 
         // An entry may be keyed by `id` instead of `name`.
-        assert_eq!(build(&entry(json!({ "id": "model", "bg": "red" })), &f, &g, &c, None, None).unwrap().bg, [204, 36, 29]);
+        assert_eq!(
+            build(&entry(json!({ "id": "model", "bg": "red" })), &f, &g, &c, None, None)
+                .unwrap()
+                .bg,
+            [204, 36, 29]
+        );
 
         // With no `segments.<id>` entry at all, the hard fallback is blue.
         // `segments` has to be written out as empty: an absent key is the
         // shipped table now, not nothing.
         let bare = Config::new(json!({ "palette": { "blue": [69, 133, 136] }, "segments": {} }));
-        assert_eq!(build(&entry(json!("cost")), &f, &g, &bare, None, None).unwrap().bg, [69, 133, 136]);
+        assert_eq!(
+            build(&entry(json!("cost")), &f, &g, &bare, None, None).unwrap().bg,
+            [69, 133, 136]
+        );
     }
 
     #[test]
@@ -527,7 +698,15 @@ mod tests {
         let nulled = build(&entry(json!({ "name": "model", "bold": null })), &f, &g, &c, None, None).unwrap();
         assert!(nulled.bold, "a null override falls through to the config default");
 
-        let explicit = build(&entry(json!({ "name": "model", "bold": false })), &f, &g, &c, None, None).unwrap();
+        let explicit = build(
+            &entry(json!({ "name": "model", "bold": false })),
+            &f,
+            &g,
+            &c,
+            None,
+            None,
+        )
+        .unwrap();
         assert!(!explicit.bold, "false is a value, not an absence");
     }
 
@@ -535,15 +714,34 @@ mod tests {
     fn bold_is_coerced_by_truthiness() {
         let c = config();
         let (f, g) = (facts(), GitFacts::default());
-        assert!(build(&entry(json!({ "name": "cost", "bold": 1 })), &f, &g, &c, None, None).unwrap().bold);
-        assert!(!build(&entry(json!({ "name": "cost", "bold": 0 })), &f, &g, &c, None, None).unwrap().bold);
-        assert!(!build(&entry(json!({ "name": "cost", "bold": "" })), &f, &g, &c, None, None).unwrap().bold);
+        assert!(
+            build(&entry(json!({ "name": "cost", "bold": 1 })), &f, &g, &c, None, None)
+                .unwrap()
+                .bold
+        );
+        assert!(
+            !build(&entry(json!({ "name": "cost", "bold": 0 })), &f, &g, &c, None, None)
+                .unwrap()
+                .bold
+        );
+        assert!(
+            !build(&entry(json!({ "name": "cost", "bold": "" })), &f, &g, &c, None, None)
+                .unwrap()
+                .bold
+        );
     }
 
     #[test]
     fn a_line_drops_every_segment_that_omits() {
         let entries = [json!("model"), json!("session"), json!("branch"), json!("spend")].map(entry);
-        let built = build_line(&entries, &MainFacts::default(), &GitFacts::default(), &config(), None, None);
+        let built = build_line(
+            &entries,
+            &MainFacts::default(),
+            &GitFacts::default(),
+            &config(),
+            None,
+            None,
+        );
         assert_eq!(built.len(), 1, "only `model`, which never omits");
     }
 }

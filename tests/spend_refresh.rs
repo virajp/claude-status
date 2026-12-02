@@ -65,7 +65,11 @@ fn stub(status: u16, reason: &str, body: &'static str) -> Stub {
         }
     });
 
-    Stub { url: format!("http://127.0.0.1:{port}/usage"), hits, auth }
+    Stub {
+        url: format!("http://127.0.0.1:{port}/usage"),
+        hits,
+        auth,
+    }
 }
 
 /// Points the fetch at a stub and seeds credentials, then runs one refresh.
@@ -200,7 +204,10 @@ fn a_200_with_a_spend_block_populates_the_cache() {
     assert_eq!(cached.plan.as_deref(), Some("team"));
 
     assert_eq!(server.hits.load(Ordering::SeqCst), 1, "exactly one request");
-    assert_eq!(server.auth.lock().unwrap().first().map(String::as_str), Some("Bearer stub-token"));
+    assert_eq!(
+        server.auth.lock().unwrap().first().map(String::as_str),
+        Some("Bearer stub-token")
+    );
 }
 
 #[test]
@@ -248,7 +255,9 @@ fn a_429_sets_a_backoff_from_the_incremented_failure_count() {
     let server = stub(429, "Too Many Requests", r#"{"error":"rate limited"}"#);
 
     let outcome = refresh_against(&server.url, &path, true);
-    let Outcome::RateLimited { backoff_until } = outcome else { panic!("expected RateLimited, got {outcome:?}") };
+    let Outcome::RateLimited { backoff_until } = outcome else {
+        panic!("expected RateLimited, got {outcome:?}")
+    };
 
     // 15 minutes with one failure is thirty, not fifteen.
     assert_eq!(backoff_until, 1_000_000 + 30 * 60_000);
@@ -272,7 +281,11 @@ fn a_network_error_after_a_429_erases_the_backoff() {
         0,
         "faithful: only the 429 branch writes a backoff, so this erases it",
     );
-    assert_eq!(cache::read_from(&path).unwrap().failures, 2, "but the failure count keeps climbing");
+    assert_eq!(
+        cache::read_from(&path).unwrap().failures,
+        2,
+        "but the failure count keeps climbing"
+    );
 }
 
 #[test]
@@ -299,9 +312,20 @@ fn without_credentials_nothing_is_fetched() {
     let server = stub(200, "OK", MODERN);
     let report = run_reported_against(&server.url, &path, false);
 
-    assert_eq!(report.outcome, Outcome::NoCredentials, "PATH and HOME are both stubbed, so neither arm can resolve");
+    assert_eq!(
+        report.outcome,
+        Outcome::NoCredentials,
+        "PATH and HOME are both stubbed, so neither arm can resolve"
+    );
     assert_eq!(server.hits.load(Ordering::SeqCst), 0, "no credentials means no request");
     assert!(report.status.is_none(), "no response can have been seen");
-    assert!(server.auth.lock().unwrap().is_empty(), "nothing may have been sent as a credential");
-    assert_eq!(cache::read_from(&path).unwrap().failures, 1, "a failure is still recorded");
+    assert!(
+        server.auth.lock().unwrap().is_empty(),
+        "nothing may have been sent as a credential"
+    );
+    assert_eq!(
+        cache::read_from(&path).unwrap().failures,
+        1,
+        "a failure is still recorded"
+    );
 }

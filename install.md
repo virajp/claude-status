@@ -38,7 +38,7 @@ Otherwise find out what the machine actually has, so you offer only routes that
 can work:
 
 ```sh
-for c in brew mise npx pnpx bunx; do command -v "$c" >/dev/null && echo "$c"; done
+for c in brew mise npx pnpx bunx; do command -v "$c" > /dev/null && echo "$c"; done
 ```
 
 Ask them to pick one of the ones that printed. The routes all leave the same

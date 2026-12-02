@@ -46,8 +46,10 @@ pub fn usage_dir_from_env() -> Option<String> {
 /// Runs before anything that can fail, and is gated on neither the layout nor
 /// git — a broken config or a slow repo must not cost the caps hook its data.
 pub fn mirror(facts: &MainFacts, usage_dir: Option<&str>, session_id: Option<&str>) {
-    let (Some(dir), Some(session_id)) = (usage_dir.filter(|d| !d.is_empty()), session_id.filter(|s| !s.is_empty()))
-    else {
+    let (Some(dir), Some(session_id)) = (
+        usage_dir.filter(|d| !d.is_empty()),
+        session_id.filter(|s| !s.is_empty()),
+    ) else {
         return;
     };
 
@@ -85,9 +87,15 @@ fn document(facts: &MainFacts, session_id: &str) -> Value {
         doc.insert("ctxSize".into(), number(Some(size)));
     }
     doc.insert("fiveHourPct".into(), number(facts.five_hour.used_pct));
-    doc.insert("fiveHourResetsAt".into(), facts.five_hour.resets_at.clone().unwrap_or(Value::Null));
+    doc.insert(
+        "fiveHourResetsAt".into(),
+        facts.five_hour.resets_at.clone().unwrap_or(Value::Null),
+    );
     doc.insert("sevenDayPct".into(), number(facts.seven_day.used_pct));
-    doc.insert("sevenDayResetsAt".into(), facts.seven_day.resets_at.clone().unwrap_or(Value::Null));
+    doc.insert(
+        "sevenDayResetsAt".into(),
+        facts.seven_day.resets_at.clone().unwrap_or(Value::Null),
+    );
     Value::Object(doc)
 }
 
@@ -120,7 +128,11 @@ pub(crate) fn expand_home(dir: &str) -> Option<PathBuf> {
     // relative path, and the caller would then write into whatever directory it
     // happened to be started in, believing it had written into the home one.
     let home = crate::_shared::paths::home()?;
-    Some(PathBuf::from(format!("{}{}", home.to_string_lossy(), &dir[prefix.len()..])))
+    Some(PathBuf::from(format!(
+        "{}{}",
+        home.to_string_lossy(),
+        &dir[prefix.len()..]
+    )))
 }
 
 #[cfg(test)]
@@ -136,8 +148,14 @@ mod tests {
             ctx_pct: Some(26.0),
             ctx_used: Some(259_000.0),
             ctx_size: Some(1_000_000.0),
-            five_hour: RateLimit { used_pct: Some(7.0), resets_at: Some(json!(1_774_200_000i64)) },
-            seven_day: RateLimit { used_pct: Some(1.0), resets_at: Some(json!(1_774_600_000i64)) },
+            five_hour: RateLimit {
+                used_pct: Some(7.0),
+                resets_at: Some(json!(1_774_200_000i64)),
+            },
+            seven_day: RateLimit {
+                used_pct: Some(1.0),
+                resets_at: Some(json!(1_774_600_000i64)),
+            },
             ..Default::default()
         }
     }
@@ -165,24 +183,37 @@ mod tests {
     fn the_nine_keys_are_in_contract_order() {
         let doc = document(&facts(), "abc123");
         let keys: Vec<&str> = doc.as_object().unwrap().keys().map(String::as_str).collect();
-        assert_eq!(keys, [
-            "sessionId",
-            "ts",
-            "ctxPct",
-            "ctxUsed",
-            "ctxSize",
-            "fiveHourPct",
-            "fiveHourResetsAt",
-            "sevenDayPct",
-            "sevenDayResetsAt",
-        ]);
+        assert_eq!(
+            keys,
+            [
+                "sessionId",
+                "ts",
+                "ctxPct",
+                "ctxUsed",
+                "ctxSize",
+                "fiveHourPct",
+                "fiveHourResetsAt",
+                "sevenDayPct",
+                "sevenDayResetsAt",
+            ]
+        );
     }
 
     #[test]
     fn ctx_size_is_absent_but_the_rate_limit_fields_are_null() {
         let doc = document(&MainFacts::default(), "s");
-        assert!(!doc.as_object().unwrap().contains_key("ctxSize"), "ctxSize is omitted, not null");
-        for key in ["ctxPct", "ctxUsed", "fiveHourPct", "fiveHourResetsAt", "sevenDayPct", "sevenDayResetsAt"] {
+        assert!(
+            !doc.as_object().unwrap().contains_key("ctxSize"),
+            "ctxSize is omitted, not null"
+        );
+        for key in [
+            "ctxPct",
+            "ctxUsed",
+            "fiveHourPct",
+            "fiveHourResetsAt",
+            "sevenDayPct",
+            "sevenDayResetsAt",
+        ] {
             assert_eq!(doc.get(key), Some(&Value::Null), "{key} must be present as null");
         }
     }
@@ -192,7 +223,11 @@ mod tests {
         let mut f = facts();
         f.five_hour.resets_at = Some(json!("2026-08-19T12:00:00Z"));
         let doc = document(&f, "s");
-        assert_eq!(doc.get("fiveHourResetsAt"), Some(&json!("2026-08-19T12:00:00Z")), "an ISO string stays an ISO string");
+        assert_eq!(
+            doc.get("fiveHourResetsAt"),
+            Some(&json!("2026-08-19T12:00:00Z")),
+            "an ISO string stays an ISO string"
+        );
     }
 
     #[test]
@@ -212,7 +247,11 @@ mod tests {
         mirror(&facts(), Some(""), Some("abc"));
         mirror(&facts(), Some(path), Some(""));
 
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 0, "no file should exist");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            0,
+            "no file should exist"
+        );
     }
 
     #[test]
@@ -224,7 +263,11 @@ mod tests {
         assert!(written.exists(), "the mirror writes <session_id>.json");
         // `context-caps.js` owns `<session>.state.json` in the same directory.
         assert!(!dir.path().join("abc123.state.json").exists());
-        assert_eq!(std::fs::read_dir(dir.path()).unwrap().count(), 1, "and leaves no temp file");
+        assert_eq!(
+            std::fs::read_dir(dir.path()).unwrap().count(),
+            1,
+            "and leaves no temp file"
+        );
     }
 
     #[test]
@@ -237,8 +280,18 @@ mod tests {
     fn home_prefixes_expand_loosely() {
         let mut env = crate::_shared::env_lock();
         env.set("HOME", "/tmp/fakehome");
-        for spelling in ["~/usage", "$HOME/usage", "${HOME}/usage", "${HOME/usage", "$HOME}/usage"] {
-            assert_eq!(expand_home(spelling), Some(PathBuf::from("/tmp/fakehome/usage")), "{spelling} should expand");
+        for spelling in [
+            "~/usage",
+            "$HOME/usage",
+            "${HOME}/usage",
+            "${HOME/usage",
+            "$HOME}/usage",
+        ] {
+            assert_eq!(
+                expand_home(spelling),
+                Some(PathBuf::from("/tmp/fakehome/usage")),
+                "{spelling} should expand"
+            );
         }
         assert_eq!(expand_home("/absolute/usage"), Some(PathBuf::from("/absolute/usage")));
     }
@@ -252,7 +305,11 @@ mod tests {
         for spelling in ["~/usage", "$HOME/usage", "${HOME}/usage"] {
             // The old behaviour returned the text unexpanded, so `~/usage`
             // became a *relative* path and the mirror landed in the cwd.
-            assert_eq!(expand_home(spelling), None, "{spelling} must not degrade to a relative path");
+            assert_eq!(
+                expand_home(spelling),
+                None,
+                "{spelling} must not degrade to a relative path"
+            );
         }
         // A path that never asked for the home directory is unaffected.
         assert_eq!(expand_home("/absolute/usage"), Some(PathBuf::from("/absolute/usage")));
@@ -264,7 +321,11 @@ mod tests {
 
         env.set(USAGE_DIR_ENV, "/new");
         env.set(LEGACY_USAGE_DIR_ENV, "/legacy");
-        assert_eq!(usage_dir_from_env().as_deref(), Some("/new"), "the new name wins outright");
+        assert_eq!(
+            usage_dir_from_env().as_deref(),
+            Some("/new"),
+            "the new name wins outright"
+        );
 
         env.unset(USAGE_DIR_ENV);
         assert_eq!(usage_dir_from_env().as_deref(), Some("/legacy"), "unset falls back");

@@ -620,8 +620,8 @@ would blank the block and draw a bar with no separators.
 
 **Unknown-key detection covers closed objects only.** Five maps are open at the
 key level — `palette`, `symbols`, `typeSymbols`, `segments` and
-`subagent.statuses` — because their keys are names the user chooses, **so no key
-in them can be *unknown***. Their **values** are still closed: `segments.foo` is
+`subagent.statuses` — because their keys are names the user chooses, __so no key
+in them can be *unknown*__. Their **values** are still closed: `segments.foo` is
 a legal segment id this build may not know, while `segments.foo.bge` is a typo
 and is reported as one. Where the binary has a list to check an open key against
 it says so as a note rather than a warning; for `typeSymbols` and
@@ -1436,8 +1436,8 @@ it was found** is reported.
 **Decided 2026-08-21** (`macos-only`), after review pointed out the ordering was
 real in the code and unwritten.
 
-The four gates decide whether the figure is *drawn*; **they do not decide
-whether it is *fetched***. So `--doctor` on a config with `spend` absent from
+The four gates decide whether the figure is *drawn*; __they do not decide
+whether it is *fetched*__. So `--doctor` on a config with `spend` absent from
 `lines` still performs the authenticated request, and then reports
 `gate 1 ✗ HIDDEN`. **"You have it switched off" and "your token is rejected" are
 different answers, and a passive `--doctor` could not tell them apart.**
@@ -2116,7 +2116,7 @@ another repository needs one, because `GITHUB_TOKEN` cannot reach outside this
 repo.
 
 It is a **GitHub App** — `APP_ID` (the App's *Client ID*, not the numeric App
-ID) and `APP_KEY` — and **what is at rest only authorises *minting***: the token
+ID) and `APP_KEY` — and __what is at rest only authorises *minting*__: the token
 itself is scoped to the tap repository, narrowed to `contents: write`, valid for
 an hour, and revoked when the job ends. **A PAT would have been account-wide and
 a deploy key would have pushed to the tap forever.**
@@ -2738,6 +2738,71 @@ problem as a binary that can.
 both land where work happens. The cost is that the repository's front page shows
 unreleased state; `main` is what the tags and the installers point at, and no
 user reaches the repository front page to install.
+
+### The repository adopted bootstrap, and `develop` takes merges only
+
+**Decided 2026-12-02.** The tools, the shared config files and the generic
+tasks now come from [bootstrap](https://github.com/virajp/bootstrap). Its values
+are in `.config/bootstrap/`. The selected tools are the `base` pack, `rust`,
+`github`, `claude` and `cloudflare`. Every repository-owned task is now a Python
+uv script, as bootstrap requires.
+
+**This reverses part of the entry above.** A commit on `develop` was permitted.
+Now `[branches.develop]` is `direct-merge`, so the `no-commit-to-branch` hook
+refuses a commit on `develop` as well as on `main`. Each change starts on a
+feature branch and lands with `git:merge:develop`. The `code:branch`,
+`code:merge:*` and `code:worktrees` tasks are retired; bootstrap ships their
+replacements, `no-commit-to-branch`, `git:merge:*` and `git:worktree:*`. The
+five gates and the containment rule of the entry above do not change.
+
+**`main` now moves by fast-forward.** `git:merge:main` moves `main` only to a
+commit of `develop`. Thus `main` is always an ancestor of `develop`, and a merge
+commit on `main` that `develop` does not have stops the task.
+
+**The releases are `task` kinds, not `tag` kinds.** A bootstrap `tag` kind
+bumps one version file, commits the bump and tags it. That does not fit here,
+for two reasons. A binary release bumps two manifests, `Cargo.toml` and
+`npm/package.json`, and `release:preflight` refuses a mismatch. The site tag
+`site-v<N>` is an integer, and bootstrap bumps semver only. So
+`[release.claude-status.prod]` runs the own task `release:binary` after
+`release:preflight`, and `[release.site.prod]` runs `release:site`. They do what
+`release:tag` did, in two parts. The version bump stays a manual step.
+
+**Three repository needs have no place in bootstrap, so they stay
+repository-owned:**
+
+- The `changelog` block of the commit convention. bootstrap writes
+  `.config/git-conventional-commits.yaml` from a template that has no such
+  block. The block is in `.config/git-conventional-commits.changelog.yaml`, and
+  `release.yml` concatenates the two files before it writes the release notes.
+- The two `-text -diff` lines. bootstrap copies the root `.gitattributes` and
+  merges nothing into it. The lines are in `assets/.gitattributes` and
+  `tests/golden/.gitattributes`, because git reads a `.gitattributes` file in
+  each folder.
+- The `git-conventional-commits` CLI. The git tool ships only its commit-msg
+  hook. The CLI is in `.config/mise/conf.d/zz-repo/mise.ci.toml` and
+  `mise.dev.toml`.
+
+**The issue templates are bootstrap's.** The github tool copies
+`bug_report.yml`, `feature_request.yml` and `config.yml` and takes no override.
+The bug form lost its version, install-method and surface fields, and
+`config.yml` lost the link to the site. The shared forms were accepted in place
+of dropping the tool; a repository-specific field belongs in bootstrap first.
+
+**The commit scopes moved to `scopes` of `[commits]`** in
+`.config/bootstrap/repo.toml`. The comments of the old list did not move.
+`installer` names the npx installer that downloads the binary. `spec` is a dead
+scope: `spec-retirement` deleted `./docs/spec`, and the scope stays listed so
+that the commits of that cycle stay valid. The `blueprint` type is gone, and
+`revert` is new.
+
+**Removed with the adoption:** `code:toolchain` and its hook, because the
+`conf.d` files that bootstrap writes replace the three hand-made mise files that
+it examined. graphify and mempalace, because bootstrap no longer ships them.
+taplo, because the dprint TOML plugin of bootstrap formats TOML. `dprint.json`,
+because bootstrap writes `dprint.jsonc`, and the gate excludes are now
+`code_files.excludes` of `[tools.mise]`. `code:all`, because the shipped
+`code --all` does the same work.
 
 ---
 

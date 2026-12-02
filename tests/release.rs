@@ -16,8 +16,9 @@
 //! source yields a byte-identical binary — so normalising the archive is
 //! sufficient. Nothing else in the pipeline contributes drift.
 //!
-//! This file pins the shell helper that does the normalising, by running it,
-//! and pins that the release workflow actually calls it.
+//! This file pins the helper that does the normalising, `reproducible_tar` in
+//! `_scripts/local.py`, by running it, and pins that the release workflow
+//! actually calls it.
 
 use std::path::PathBuf;
 use std::process::Command;
@@ -31,17 +32,37 @@ fn read(rel: &str) -> String {
     std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{} is missing or unreadable: {e}", path.display()))
 }
 
-/// Run a bash snippet with `_scripts/_rust` sourced, from a scratch directory.
+/// The release helpers of `_scripts/local.py`, as shell functions of the same
+/// names, so a snippet calls them the way the release workflow does: each one
+/// runs `python3 local.py <name> <args>`.
+fn local_functions() -> String {
+    let lib = root().join(".config/mise/tasks/_scripts/local.py");
+    [
+        "binary_name",
+        "crate_version",
+        "supported_targets",
+        "target_count",
+        "asset_name",
+        "reproducible_tar",
+        "digest_for",
+        "render_formula",
+        "render_formula_api",
+        "reassemble",
+    ]
+    .iter()
+    .map(|f| format!("{f}() {{ python3 '{}' {f} \"$@\"; }}\n", lib.display()))
+    .collect()
+}
+
+/// Run a bash snippet with the helpers of `_scripts/local.py` defined, from a
+/// scratch directory.
 ///
-/// `bash` and not `sh`: the helper is bash, as is every task script in this
-/// repository, and `_rust` is sourced by the workflow the same way.
+/// `bash` and not `sh`: the release workflow's steps are bash, and they call
+/// the helpers the same way.
 fn bash(script: &str, cwd: &std::path::Path) -> std::process::Output {
     Command::new("bash")
         .arg("-c")
-        .arg(format!(
-            "set -e\nsource {}/.config/mise/tasks/_scripts/_rust\n{script}",
-            root().display()
-        ))
+        .arg(format!("set -e\n{}{script}", local_functions()))
         .current_dir(cwd)
         .output()
         .expect("bash runs")
@@ -88,7 +109,10 @@ fn the_release_archive_is_byte_identical_across_runs() {
 
     let digests: Vec<&str> = std::str::from_utf8(&out.stdout).expect("utf8").lines().collect();
     assert_eq!(digests.len(), 3, "expected three digests, got {digests:?}");
-    assert!(!digests[0].is_empty(), "the harness produced an empty digest — it is not measuring anything");
+    assert!(
+        !digests[0].is_empty(),
+        "the harness produced an empty digest — it is not measuring anything"
+    );
 
     assert_eq!(
         digests[0], digests[1],
@@ -121,7 +145,11 @@ fn the_reproducible_archive_keeps_the_binary_executable_at_its_root() {
         dir.path(),
     );
 
-    assert!(out.status.success(), "listing failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "listing failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let listing = String::from_utf8_lossy(&out.stdout);
 
     assert!(
@@ -183,17 +211,17 @@ fn the_release_workflow_archives_through_the_reproducible_helper() {
 /// that both the workflow and a local review read.
 #[test]
 fn the_reproducible_helper_lives_beside_the_other_release_shell() {
-    let rust = read(".config/mise/tasks/_scripts/_rust");
+    let local = read(".config/mise/tasks/_scripts/local.py");
     assert!(
-        rust.contains("reproducible_tar()"),
-        "`reproducible_tar` is not defined in _scripts/_rust — the workflow and a local review would drift apart"
+        local.contains("def reproducible_tar("),
+        "`reproducible_tar` is not defined in _scripts/local.py — the workflow and a local review would drift apart"
     );
 }
 
 /// **The step between the build and the release had no test at all, and a
 /// version bump walked straight through the gap.**
 ///
-/// `_rust_reassemble` is the only thing that creates `target/<triple>/release/`
+/// `reassemble` in `_scripts/local.py` is the only thing that creates `target/<triple>/release/`
 /// in the `publish` job, and everything downstream — the tarball, the digests,
 /// the formula's `sha256` — is built from what it puts there. Its input layout
 /// is decided by `actions/download-artifact`, which is to say by a third party:
@@ -227,10 +255,9 @@ fn reassembles_the_layout_the_release_workflow_downloads() {
     // Deliberately not executable — the real artifact arrives this way.
     std::fs::set_permissions(&staged, std::fs::Permissions::from_mode(0o644)).expect("chmod");
 
-    // Absolute: the helper runs from the scratch directory, which is where the
-    // script's own relative `artifacts/` and `target/` paths must resolve.
-    let script = format!("{}/.config/mise/tasks/_scripts/_rust_reassemble", root().display());
-    let out = bash(&script, dir.path());
+    // Run from the scratch directory, which is where the helper's own relative
+    // `artifacts/` and `target/` paths must resolve.
+    let out = bash("reassemble", dir.path());
     assert!(
         out.status.success(),
         "the reassemble step failed:\nstdout: {}\nstderr: {}",
@@ -238,13 +265,25 @@ fn reassembles_the_layout_the_release_workflow_downloads() {
         String::from_utf8_lossy(&out.stderr),
     );
 
-    let restored = dir.path().join("target").join(target).join("release").join("claude-status");
-    let body = std::fs::read_to_string(&restored)
-        .unwrap_or_else(|e| panic!("{} was not created: {e}", restored.display()));
-    assert_eq!(body, "not really a binary, but distinctive", "the wrong file was copied");
+    let restored = dir
+        .path()
+        .join("target")
+        .join(target)
+        .join("release")
+        .join("claude-status");
+    let body =
+        std::fs::read_to_string(&restored).unwrap_or_else(|e| panic!("{} was not created: {e}", restored.display()));
+    assert_eq!(
+        body, "not really a binary, but distinctive",
+        "the wrong file was copied"
+    );
 
     let mode = std::fs::metadata(&restored).expect("metadata").permissions().mode();
-    assert_eq!(mode & 0o111, 0o111, "the executable bit was not restored — the tarball would ship an unrunnable binary");
+    assert_eq!(
+        mode & 0o111,
+        0o111,
+        "the executable bit was not restored — the tarball would ship an unrunnable binary"
+    );
 }
 
 /// Return one job's YAML body from `release.yml`.
@@ -273,7 +312,7 @@ fn job(workflow: &str, name: &str) -> String {
 
 /// **`publish` installs nothing, because it uses nothing.**
 ///
-/// It runs `_rust_reassemble` (plain bash), the collect step (bash, `shasum`,
+/// It runs `reassemble` (the runner's own `python3`), the collect step (bash, `shasum`,
 /// `tar`) and `gh`. It nonetheless used to install rust — with clippy and
 /// rustfmt — and zola, on a runner that needs neither.
 ///
@@ -361,6 +400,13 @@ fn the_release_notes_are_generated_from_conventional_commits() {
         verify.contains("git-conventional-commits"),
         "nothing generates release notes from the commit history"
     );
+    // The changelog block is repo-owned in its own file, beside the synced
+    // convention file that carries none. A generator handed only the synced
+    // file has no headlines to group the commits under.
+    assert!(
+        verify.contains(".config/git-conventional-commits.changelog.yaml"),
+        "the changelog step no longer reads the repo's changelog block, so the notes lose their sections"
+    );
 
     let publish = job(&workflow, "publish");
     assert!(
@@ -375,29 +421,49 @@ fn the_release_notes_are_generated_from_conventional_commits() {
 
 /// The generator is declared where CI installs it.
 ///
-/// `verify` installs the declared tool set, so the tool has to be in the base
-/// config — the same rule that `dprint` was moved for after the first release
-/// attempt failed on a runner that did not have it.
+/// `verify` installs the declared tool set for `MISE_ENV=ci`, so the tool has
+/// to be in a `mise.ci.toml` of `.config/mise/conf.d/` — the same rule that
+/// `dprint` was moved for after the first release attempt failed on a runner
+/// that did not have it.
 #[test]
 fn the_changelog_generator_is_declared_for_ci() {
-    let base = read(".config/mise.toml");
-    let tools: String = base
-        .split("[tools]")
-        .nth(1)
-        .unwrap_or("")
-        .split("\n[")
-        .next()
-        .unwrap_or("")
-        .lines()
-        .filter(|l| !l.trim_start().starts_with('#'))
-        .filter(|l| l.contains('='))
-        .collect::<Vec<_>>()
-        .join("\n");
-
     assert!(
-        tools.contains("git-conventional-commits"),
-        "the changelog generator is not in `.config/mise.toml`'s [tools], so `MISE_ENV=ci` will not install it and the release would publish empty notes"
+        ci_tool_declarations().contains("git-conventional-commits"),
+        "the changelog generator is in no `.config/mise/conf.d/*/mise.ci.toml`, so `MISE_ENV=ci` will not install it and the release would publish empty notes"
     );
+}
+
+/// The tool declarations `MISE_ENV=ci` loads: the `[tools…]` tables of every
+/// `.config/mise/conf.d/*/mise.ci.toml`, comment lines dropped. The synced
+/// `.config/mise.toml` declares no tools at all.
+fn ci_tool_declarations() -> String {
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(root().join(".config/mise/conf.d"))
+        .expect(".config/mise/conf.d is readable")
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    folders.sort();
+    let mut out = String::new();
+    for folder in folders {
+        let Ok(text) = std::fs::read_to_string(folder.join("mise.ci.toml")) else {
+            continue;
+        };
+        let mut in_tools = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_tools = line.starts_with("[tools");
+            }
+            if in_tools && !line.starts_with('#') {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    assert!(
+        !out.is_empty(),
+        "no `[tools]` table in any conf.d/*/mise.ci.toml — this scan is reading the wrong files"
+    );
+    out
 }
 
 /// **The digest lookup is anchored to the whole asset name.**
@@ -437,7 +503,11 @@ fn the_digest_lookup_is_anchored_to_the_whole_asset_name() {
         dir.path(),
     );
 
-    assert!(out.status.success(), "digest_for failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "digest_for failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let got: Vec<&str> = std::str::from_utf8(&out.stdout).expect("utf8").lines().collect();
     assert_eq!(got.len(), 3, "expected three digests, got {got:?}");
@@ -454,7 +524,10 @@ fn the_digest_lookup_is_anchored_to_the_whole_asset_name() {
         got[2], got[1],
         "the naive lookup no longer returns the raw binary's digest for the tarball's name, so this test's premise is stale and it is guarding nothing"
     );
-    assert_ne!(got[0], got[1], "the two assets must not share a digest — the fixture is wrong");
+    assert_ne!(
+        got[0], got[1],
+        "the two assets must not share a digest — the fixture is wrong"
+    );
 }
 
 /// **An asset that is not in the manifest fails loudly, rather than emptily.**
@@ -477,7 +550,10 @@ fn an_asset_missing_from_the_manifest_fails_instead_of_returning_empty() {
     )
     .expect("fixture manifest");
 
-    let missing = bash("digest_for SHA256SUMS claude-status-aarch64-apple-darwin.tar.gz", dir.path());
+    let missing = bash(
+        "digest_for SHA256SUMS claude-status-aarch64-apple-darwin.tar.gz",
+        dir.path(),
+    );
     assert!(
         !missing.status.success(),
         "a name absent from the manifest exited 0 — the bump job would commit an empty sha256 and brew would stop verifying anything"
@@ -541,7 +617,10 @@ fn the_render_produces_a_whole_formula_with_the_new_url_and_digest() {
     let after = std::fs::read_to_string(dir.path().join(out_rel)).expect("the rendered formula");
 
     assert!(after.contains(new_url), "the new url is not in the rendered formula");
-    assert!(after.contains(new_digest), "the new digest is not in the rendered formula");
+    assert!(
+        after.contains(new_digest),
+        "the new digest is not in the rendered formula"
+    );
     assert!(
         !after.contains("releases/download/v0.1.0/"),
         "the template's own url survived the render — the tap would serve the previous release under the new version's name"
@@ -605,9 +684,15 @@ fn the_render_refuses_a_template_it_cannot_place() {
     let digest = "2222222222222222222222222222222222222222222222222222222222222222";
 
     // No `url` line at all — nothing to substitute.
-    std::fs::write(dir.path().join("no-url.rb"), "class ClaudeStatus < Formula\n  sha256 \"abc\"\nend\n")
-        .expect("fixture");
-    let no_url = bash(&format!("render_formula no-url.rb '{url}' '{digest}' out.rb"), dir.path());
+    std::fs::write(
+        dir.path().join("no-url.rb"),
+        "class ClaudeStatus < Formula\n  sha256 \"abc\"\nend\n",
+    )
+    .expect("fixture");
+    let no_url = bash(
+        &format!("render_formula no-url.rb '{url}' '{digest}' out.rb"),
+        dir.path(),
+    );
     assert!(
         !no_url.status.success(),
         "a template with no `url` line rendered successfully — the bump would report success having published the wrong bytes"
@@ -619,7 +704,10 @@ fn the_render_refuses_a_template_it_cannot_place() {
         "class ClaudeStatus < Formula\n  url \"a\"\n  url \"b\"\n  sha256 \"abc\"\nend\n",
     )
     .expect("fixture");
-    let two_urls = bash(&format!("render_formula two-urls.rb '{url}' '{digest}' out.rb"), dir.path());
+    let two_urls = bash(
+        &format!("render_formula two-urls.rb '{url}' '{digest}' out.rb"),
+        dir.path(),
+    );
     assert!(
         !two_urls.status.success(),
         "a template with two `url` lines was accepted — the render cannot know which one the tarball is"
@@ -629,7 +717,10 @@ fn the_render_refuses_a_template_it_cannot_place() {
     // arguments. Without it, both assertions above pass just as well when
     // `render_formula` rejects everything it is given.
     let good = bash(
-        &format!("render_formula {}/{TEMPLATE} '{url}' '{digest}' out.rb", root().display()),
+        &format!(
+            "render_formula {}/{TEMPLATE} '{url}' '{digest}' out.rb",
+            root().display()
+        ),
         dir.path(),
     );
     assert!(
@@ -651,10 +742,18 @@ fn rendered_tap(dir: &std::path::Path, url: &str, digest: &str) -> (PathBuf, Str
         ),
         dir,
     );
-    assert!(out.status.success(), "render_formula failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "render_formula failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     let sum = bash("shasum -a 256 tap/Formula/claude-status.rb | awk '{ print $1 }'", dir);
     let formula_digest = String::from_utf8_lossy(&sum.stdout).trim().to_string();
-    assert_eq!(formula_digest.len(), 64, "shasum did not yield a digest: {formula_digest:?}");
+    assert_eq!(
+        formula_digest.len(),
+        64,
+        "shasum did not yield a digest: {formula_digest:?}"
+    );
     (tap, formula_digest)
 }
 
@@ -684,13 +783,20 @@ fn the_metadata_render_describes_the_formula_at_a_pinned_commit() {
         &format!("render_formula_api virajp/tap tap Formula/claude-status.rb 1.2.3 '{url}' '{digest}' {commit}"),
         dir.path(),
     );
-    assert!(out.status.success(), "render_formula_api failed: {}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "render_formula_api failed: {}",
+        String::from_utf8_lossy(&out.stderr)
+    );
 
     let raw = std::fs::read_to_string(tap.join("api/formula/claude-status.json")).expect("the rendered metadata");
     let json: serde_json::Value = serde_json::from_str(&raw).expect("the metadata is JSON");
 
     assert_eq!(json["name"], "claude-status");
-    assert_eq!(json["tap"], "virajp/tap", "without `tap`, mise records the keg as homebrew/core's and never upgrades it");
+    assert_eq!(
+        json["tap"], "virajp/tap",
+        "without `tap`, mise records the keg as homebrew/core's and never upgrades it"
+    );
     assert_eq!(json["versions"]["stable"], "1.2.3");
     assert_eq!(json["urls"]["stable"]["url"], url);
     assert_eq!(json["urls"]["stable"]["checksum"], digest);
@@ -705,7 +811,11 @@ fn the_metadata_render_describes_the_formula_at_a_pinned_commit() {
         serde_json::json!([]),
         "a dependency here is a homebrew/core formula mise will try to fetch; `depends_on :macos` must not become one"
     );
-    assert_eq!(json["bottle"], serde_json::json!({}), "a bottle entry sends mise to pour rather than run `install`");
+    assert_eq!(
+        json["bottle"],
+        serde_json::json!({}),
+        "a bottle entry sends mise to pour rather than run `install`"
+    );
 }
 
 /// **Metadata that mise could not act on is not written.**
@@ -721,23 +831,40 @@ fn the_metadata_render_refuses_what_mise_would() {
     let commit = "89abcdef0123456789abcdef0123456789abcdef";
     let (tap, _) = rendered_tap(dir.path(), url, digest);
 
-    let attempt = |args: &str| bash(&format!("render_formula_api virajp/tap tap Formula/claude-status.rb {args}"), dir.path());
+    let attempt = |args: &str| {
+        bash(
+            &format!("render_formula_api virajp/tap tap Formula/claude-status.rb {args}"),
+            dir.path(),
+        )
+    };
 
     let blank_version = attempt(&format!("'' '{url}' '{digest}' {commit}"));
     assert!(!blank_version.status.success(), "an empty version was accepted");
 
     let short_commit = attempt(&format!("1.0.0 '{url}' '{digest}' 89abcdef"));
-    assert!(!short_commit.status.success(), "an abbreviated commit was accepted; mise fetches the formula at that exact path");
+    assert!(
+        !short_commit.status.success(),
+        "an abbreviated commit was accepted; mise fetches the formula at that exact path"
+    );
 
     let not_a_sha = attempt(&format!("1.0.0 '{url}' '{digest}' HEAD"));
-    assert!(!not_a_sha.status.success(), "`HEAD` was accepted as a commit; it is the drift the pin exists to prevent");
+    assert!(
+        !not_a_sha.status.success(),
+        "`HEAD` was accepted as a commit; it is the drift the pin exists to prevent"
+    );
 
     let no_formula = bash(
         &format!("render_formula_api virajp/tap tap Formula/missing.rb 1.0.0 '{url}' '{digest}' {commit}"),
         dir.path(),
     );
-    assert!(!no_formula.status.success(), "metadata was rendered for a formula that does not exist");
-    assert!(!tap.join("api/formula/missing.json").exists(), "and a file was written for it");
+    assert!(
+        !no_formula.status.success(),
+        "metadata was rendered for a formula that does not exist"
+    );
+    assert!(
+        !tap.join("api/formula/missing.json").exists(),
+        "and a file was written for it"
+    );
 
     // CONTROL: the same arguments, well-formed, succeed.
     let good = attempt(&format!("1.0.0 '{url}' '{digest}' {commit}"));
@@ -767,23 +894,38 @@ fn the_bump_job_renders_metadata_after_committing_the_formula() {
         .map(|(_, b)| b.as_str())
         .expect("release.yml lost its `bump-tap` job");
 
-    let formula_commit = bump.find("git commit -m \"claude-status $VERSION\"").expect("the formula commit is gone");
-    let metadata = bump.find("render_formula_api").expect("bump-tap no longer renders the api metadata");
-    let metadata_add = bump.find("git add api/formula/claude-status.json").expect("the metadata is never staged");
+    let formula_commit = bump
+        .find("git commit -m \"claude-status $VERSION\"")
+        .expect("the formula commit is gone");
+    let metadata = bump
+        .find("render_formula_api")
+        .expect("bump-tap no longer renders the api metadata");
+    let metadata_add = bump
+        .find("git add api/formula/claude-status.json")
+        .expect("the metadata is never staged");
     let push = bump.rfind("git push").expect("bump-tap never pushes");
 
-    assert!(formula_commit < metadata, "the metadata is rendered before the formula is committed, so it pins a commit without the formula");
+    assert!(
+        formula_commit < metadata,
+        "the metadata is rendered before the formula is committed, so it pins a commit without the formula"
+    );
     // The sha is read inside the render call, after the formula commit — not
     // from a variable captured earlier, which would be the pre-bump `HEAD`.
     let call = &bump[metadata..metadata_add];
-    assert!(call.contains("$(git rev-parse HEAD)"), "the metadata is not pinned to the post-commit `git rev-parse HEAD`:\n{call}");
+    assert!(
+        call.contains("$(git rev-parse HEAD)"),
+        "the metadata is not pinned to the post-commit `git rev-parse HEAD`:\n{call}"
+    );
     assert!(metadata_add < push, "the metadata is staged after the push");
 
     // Not inside the formula's "nothing changed" branch: an early `exit 0`
     // between the formula check and the metadata render would skip the render
     // on exactly the tap this change has to repair.
     let between = &bump[formula_commit..metadata];
-    assert!(!between.contains("exit 0"), "an `exit 0` sits between the formula commit and the metadata render:\n{between}");
+    assert!(
+        !between.contains("exit 0"),
+        "an `exit 0` sits between the formula commit and the metadata render:\n{between}"
+    );
 }
 
 /// **The shipped template is a formula, not a stub.**
@@ -821,7 +963,10 @@ fn the_formula_template_carries_the_whole_contract() {
         .nth(1)
         .and_then(|s| s.split("EOS\n    end").next())
         .expect("no caveats block");
-    assert!(caveats.contains("--configure"), "the caveats do not name `claude-status --configure`");
+    assert!(
+        caveats.contains("--configure"),
+        "the caveats do not name `claude-status --configure`"
+    );
     assert!(
         caveats.contains("OVERWRITES") || caveats.to_lowercase().contains("overwrites"),
         "the caveats do not warn that --configure overwrites an existing status line"
@@ -1072,8 +1217,14 @@ fn only_the_bump_job_can_reach_the_tap_credential() {
     );
 
     let names: Vec<&str> = jobs.iter().map(|(n, _)| *n).collect();
-    assert!(names.contains(&"bump-tap"), "release.yml lost its `bump-tap` job; found {names:?}");
-    assert!(names.contains(&"publish"), "release.yml lost its `publish` job; found {names:?}");
+    assert!(
+        names.contains(&"bump-tap"),
+        "release.yml lost its `bump-tap` job; found {names:?}"
+    );
+    assert!(
+        names.contains(&"publish"),
+        "release.yml lost its `publish` job; found {names:?}"
+    );
 
     for (name, body) in &jobs {
         if *name == "bump-tap" {

@@ -16,7 +16,9 @@ pub enum Decision {
     /// and still rendered.
     Disabled,
     Fresh,
-    InBackoff { until: i64 },
+    InBackoff {
+        until: i64,
+    },
 }
 
 /// Should a render spawn a refresh child?
@@ -50,11 +52,17 @@ pub fn decide(cached: Option<&SpendCache>, config: &SpendConfig, now_ms: i64, mo
 
     // Strict `>`, on both clocks.
     if cache.backoff_until > now_ms {
-        return Decision::InBackoff { until: cache.backoff_until };
+        return Decision::InBackoff {
+            until: cache.backoff_until,
+        };
     }
 
     let interval = interval_for(cache, config, models_wanted);
-    if now_ms - cache.ts > interval { Decision::Spawn } else { Decision::Fresh }
+    if now_ms - cache.ts > interval {
+        Decision::Spawn
+    } else {
+        Decision::Fresh
+    }
 }
 
 fn interval_for(cache: &SpendCache, config: &SpendConfig, models_wanted: bool) -> i64 {
@@ -63,7 +71,11 @@ fn interval_for(cache: &SpendCache, config: &SpendConfig, models_wanted: bool) -
         && cache.plan.as_deref().is_some_and(|plan| !plan.is_empty())
         && !is_team_plan(cache.plan.as_deref());
 
-    if stretched { STRETCHED_MS } else { (config.refresh_minutes * 60_000.0) as i64 }
+    if stretched {
+        STRETCHED_MS
+    } else {
+        (config.refresh_minutes * 60_000.0) as i64
+    }
 }
 
 #[cfg(test)]
@@ -71,11 +83,21 @@ mod tests {
     use super::*;
 
     fn cfg(show: &str, minutes: f64) -> SpendConfig {
-        SpendConfig { refresh_minutes: minutes, show: show.to_string() }
+        SpendConfig {
+            refresh_minutes: minutes,
+            show: show.to_string(),
+        }
     }
 
     fn cache(plan: Option<&str>, ts: i64, backoff: i64) -> SpendCache {
-        SpendCache { ts, plan: plan.map(str::to_string), failures: 0, backoff_until: backoff, data: None, models: vec![] }
+        SpendCache {
+            ts,
+            plan: plan.map(str::to_string),
+            failures: 0,
+            backoff_until: backoff,
+            data: None,
+            models: vec![],
+        }
     }
 
     const NOW: i64 = 1_000_000_000;
@@ -117,16 +139,27 @@ mod tests {
     #[test]
     fn staleness_is_a_strict_comparison() {
         let exactly = cache(Some("team"), NOW - 15 * 60_000, 0);
-        assert_eq!(decide(Some(&exactly), &cfg("auto", 15.0), NOW, false), Decision::Fresh, "exactly at the TTL is fresh");
+        assert_eq!(
+            decide(Some(&exactly), &cfg("auto", 15.0), NOW, false),
+            Decision::Fresh,
+            "exactly at the TTL is fresh"
+        );
     }
 
     #[test]
     fn a_future_backoff_blocks_the_spawn() {
         let backed_off = cache(Some("team"), 0, NOW + 1000);
-        assert_eq!(decide(Some(&backed_off), &cfg("auto", 15.0), NOW, false), Decision::InBackoff { until: NOW + 1000 });
+        assert_eq!(
+            decide(Some(&backed_off), &cfg("auto", 15.0), NOW, false),
+            Decision::InBackoff { until: NOW + 1000 }
+        );
 
         let expired = cache(Some("team"), 0, NOW);
-        assert_eq!(decide(Some(&expired), &cfg("auto", 15.0), NOW, false), Decision::Spawn, "strictly greater");
+        assert_eq!(
+            decide(Some(&expired), &cfg("auto", 15.0), NOW, false),
+            Decision::Spawn,
+            "strictly greater"
+        );
     }
 
     #[test]
@@ -139,7 +172,10 @@ mod tests {
         assert_eq!(decide(Some(&max_plan), &cfg("auto", 15.0), NOW, false), Decision::Fresh);
 
         // show is not auto → normal interval.
-        assert_eq!(decide(Some(&max_plan), &cfg("always", 15.0), NOW, false), Decision::Spawn);
+        assert_eq!(
+            decide(Some(&max_plan), &cfg("always", 15.0), NOW, false),
+            Decision::Spawn
+        );
 
         // The plan IS team → normal interval.
         let team = cache(Some("team"), seventeen_hours_ago, 0);
@@ -151,13 +187,20 @@ mod tests {
         assert_eq!(decide(Some(&unknown), &cfg("auto", 15.0), NOW, false), Decision::Spawn);
 
         let empty_plan = cache(Some(""), seventeen_hours_ago, 0);
-        assert_eq!(decide(Some(&empty_plan), &cfg("auto", 15.0), NOW, false), Decision::Spawn);
+        assert_eq!(
+            decide(Some(&empty_plan), &cfg("auto", 15.0), NOW, false),
+            Decision::Spawn
+        );
     }
 
     #[test]
     fn a_stretched_cache_still_refreshes_after_a_day() {
         let two_days = NOW - 2 * STRETCHED_MS;
         let max_plan = cache(Some("max"), two_days, 0);
-        assert_eq!(decide(Some(&max_plan), &cfg("auto", 15.0), NOW, false), Decision::Spawn, "a seat can become a team seat");
+        assert_eq!(
+            decide(Some(&max_plan), &cfg("auto", 15.0), NOW, false),
+            Decision::Spawn,
+            "a seat can become a team seat"
+        );
     }
 }

@@ -52,7 +52,9 @@ pub fn normalise(payload: &Value, now_ms: i64, process_cwd: Option<String>) -> M
     MainFacts {
         now_ms,
         session_id: opt_str(payload, "session_id").map(str::to_string),
-        session_name: opt_str(payload, "session_name").filter(|s| !s.is_empty()).map(str::to_string),
+        session_name: opt_str(payload, "session_name")
+            .filter(|s| !s.is_empty())
+            .map(str::to_string),
         model: model_label(payload.get("model")),
         effort: effort_label(payload.get("effort")),
         cwd: payload
@@ -62,8 +64,14 @@ pub fn normalise(payload: &Value, now_ms: i64, process_cwd: Option<String>) -> M
             .or_else(|| opt_str(payload, "cwd"))
             .map(str::to_string)
             .or(process_cwd),
-        cost_usd: payload.get("cost").and_then(|c| c.get("total_cost_usd")).and_then(Value::as_f64),
-        duration_ms: payload.get("cost").and_then(|c| c.get("total_duration_ms")).and_then(Value::as_f64),
+        cost_usd: payload
+            .get("cost")
+            .and_then(|c| c.get("total_cost_usd"))
+            .and_then(Value::as_f64),
+        duration_ms: payload
+            .get("cost")
+            .and_then(|c| c.get("total_duration_ms"))
+            .and_then(Value::as_f64),
         ctx_pct: context(payload, "used_percentage"),
         ctx_size: context(payload, "context_window_size"),
         ctx_used: context_used(payload),
@@ -133,7 +141,10 @@ fn context_used(payload: &Value) -> Option<f64> {
         }
     }
 
-    match (cw.get("used_percentage").and_then(Value::as_f64), cw.get("context_window_size").and_then(Value::as_f64)) {
+    match (
+        cw.get("used_percentage").and_then(Value::as_f64),
+        cw.get("context_window_size").and_then(Value::as_f64),
+    ) {
         (Some(pct), Some(size)) => Some(pct / 100.0 * size),
         _ => None,
     }
@@ -175,11 +186,19 @@ mod tests {
 
     #[test]
     fn model_accepts_an_object_or_a_bare_string() {
-        assert_eq!(facts(json!({ "model": { "display_name": "Opus 5" } })).model.as_deref(), Some("Opus 5"));
-        assert_eq!(facts(json!({ "model": "Opus 5" })).model.as_deref(), Some("Opus 5"));
-        assert_eq!(facts(json!({ "model": { "id": "claude-opus-5" } })).model.as_deref(), Some("claude-opus-5"));
         assert_eq!(
-            facts(json!({ "model": { "display_name": "Opus 5", "id": "x" } })).model.as_deref(),
+            facts(json!({ "model": { "display_name": "Opus 5" } })).model.as_deref(),
+            Some("Opus 5")
+        );
+        assert_eq!(facts(json!({ "model": "Opus 5" })).model.as_deref(), Some("Opus 5"));
+        assert_eq!(
+            facts(json!({ "model": { "id": "claude-opus-5" } })).model.as_deref(),
+            Some("claude-opus-5")
+        );
+        assert_eq!(
+            facts(json!({ "model": { "display_name": "Opus 5", "id": "x" } }))
+                .model
+                .as_deref(),
             Some("Opus 5"),
             "display_name wins",
         );
@@ -189,9 +208,22 @@ mod tests {
 
     #[test]
     fn a_trailing_parenthetical_is_stripped_on_both_branches() {
-        assert_eq!(facts(json!({ "model": { "display_name": "Opus 5 (1M context)" } })).model.as_deref(), Some("Opus 5"));
-        assert_eq!(facts(json!({ "model": { "id": "claude-opus-5 (1M)" } })).model.as_deref(), Some("claude-opus-5"));
-        assert_eq!(facts(json!({ "model": "Opus 5 (1M context)" })).model.as_deref(), Some("Opus 5"));
+        assert_eq!(
+            facts(json!({ "model": { "display_name": "Opus 5 (1M context)" } }))
+                .model
+                .as_deref(),
+            Some("Opus 5")
+        );
+        assert_eq!(
+            facts(json!({ "model": { "id": "claude-opus-5 (1M)" } }))
+                .model
+                .as_deref(),
+            Some("claude-opus-5")
+        );
+        assert_eq!(
+            facts(json!({ "model": "Opus 5 (1M context)" })).model.as_deref(),
+            Some("Opus 5")
+        );
         assert_eq!(
             facts(json!({ "model": "Sonnet (beta) 5" })).model.as_deref(),
             Some("Sonnet (beta) 5"),
@@ -201,7 +233,10 @@ mod tests {
 
     #[test]
     fn effort_accepts_an_object_or_a_bare_string() {
-        assert_eq!(facts(json!({ "effort": { "level": "high" } })).effort.as_deref(), Some("high"));
+        assert_eq!(
+            facts(json!({ "effort": { "level": "high" } })).effort.as_deref(),
+            Some("high")
+        );
         assert_eq!(facts(json!({ "effort": "high" })).effort.as_deref(), Some("high"));
         assert_eq!(facts(json!({ "effort": {} })).effort, None);
     }
@@ -210,7 +245,10 @@ mod tests {
     fn cwd_falls_through_workspace_then_cwd_then_the_process() {
         let p = json!({ "workspace": { "current_dir": "/a" }, "cwd": "/b" });
         assert_eq!(normalise(&p, 0, Some("/c".into())).cwd.as_deref(), Some("/a"));
-        assert_eq!(normalise(&json!({ "cwd": "/b" }), 0, Some("/c".into())).cwd.as_deref(), Some("/b"));
+        assert_eq!(
+            normalise(&json!({ "cwd": "/b" }), 0, Some("/c".into())).cwd.as_deref(),
+            Some("/b")
+        );
         assert_eq!(normalise(&json!({}), 0, Some("/c".into())).cwd.as_deref(), Some("/c"));
         assert_eq!(normalise(&json!({}), 0, None).cwd, None);
     }
@@ -222,7 +260,11 @@ mod tests {
             "current_usage": { "input_tokens": 5 },
             "used_percentage": 26, "context_window_size": 1_000_000,
         }});
-        assert_eq!(facts(p).ctx_used, Some(0.0), "an explicit 0 is kept, not fallen through");
+        assert_eq!(
+            facts(p).ctx_used,
+            Some(0.0),
+            "an explicit 0 is kept, not fallen through"
+        );
     }
 
     #[test]
@@ -231,7 +273,11 @@ mod tests {
             "current_usage": { "input_tokens": 0, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 0 },
             "used_percentage": 26, "context_window_size": 1_000_000,
         }});
-        assert_eq!(facts(p).ctx_used, Some(260_000.0), "the asymmetry with total_input_tokens is deliberate");
+        assert_eq!(
+            facts(p).ctx_used,
+            Some(260_000.0),
+            "the asymmetry with total_input_tokens is deliberate"
+        );
     }
 
     #[test]
@@ -246,7 +292,10 @@ mod tests {
     #[test]
     fn with_no_context_window_there_is_nothing_to_derive_from() {
         assert_eq!(facts(json!({})).ctx_used, None);
-        assert_eq!(facts(json!({ "context_window": { "used_percentage": 26 } })).ctx_used, None);
+        assert_eq!(
+            facts(json!({ "context_window": { "used_percentage": 26 } })).ctx_used,
+            None
+        );
     }
 
     #[test]
@@ -265,7 +314,11 @@ mod tests {
     #[test]
     fn resets_at_is_carried_raw() {
         let p = json!({ "rate_limits": { "five_hour": { "resets_at": "2026-08-19T12:00:00Z" } } });
-        assert_eq!(facts(p).five_hour.resets_at, Some(json!("2026-08-19T12:00:00Z")), "an ISO string stays an ISO string");
+        assert_eq!(
+            facts(p).five_hour.resets_at,
+            Some(json!("2026-08-19T12:00:00Z")),
+            "an ISO string stays an ISO string"
+        );
 
         let p = json!({ "rate_limits": { "five_hour": { "resets_at": null } } });
         assert_eq!(facts(p).five_hour.resets_at, None);
@@ -281,6 +334,10 @@ mod tests {
     fn cost_and_duration_keep_an_explicit_zero() {
         let f = facts(json!({ "cost": { "total_cost_usd": 0, "total_duration_ms": 0 } }));
         assert_eq!(f.cost_usd, Some(0.0));
-        assert_eq!(f.duration_ms, Some(0.0), "0 renders `0s`; only absence omits the segment");
+        assert_eq!(
+            f.duration_ms,
+            Some(0.0),
+            "0 renders `0s`; only absence omits the segment"
+        );
     }
 }

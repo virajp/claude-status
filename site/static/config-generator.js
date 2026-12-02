@@ -288,7 +288,7 @@ export function nonDefaults(current, shipped, pointerKey, pointerValue) {
  */
 export function schemaPointer(schema) {
   const properties = schema.properties ?? {};
-  const key = Object.keys(properties).find(name => name.startsWith("$"));
+  const key = Object.keys(properties).find((name) => name.startsWith("$"));
   return key === undefined ? null : { key, value: schema.$id ?? "" };
 }
 
@@ -423,13 +423,13 @@ export function describeField(node, root) {
   const base = { description, schema };
 
   if (Array.isArray(schema.oneOf)) {
-    const branches = schema.oneOf.map(branch => resolveRef(branch, root));
+    const branches = schema.oneOf.map((branch) => resolveRef(branch, root));
     const colour = branches.some(isRgbTriple);
     return {
       ...base,
       kind: "choice",
       colour,
-      branches: branches.map(branch => ({
+      branches: branches.map((branch) => ({
         label: branchLabel(branch, colour),
         field: describeField(branch, root),
       })),
@@ -452,11 +452,9 @@ export function describeField(node, root) {
           label: "off",
           value: false,
         });
-      }
-      else if (type === "null") {
+      } else if (type === "null") {
         states.push({ label: "clear (null)", value: null });
-      }
-      else {
+      } else {
         return { ...base, kind: "unsupported" };
       }
     }
@@ -469,7 +467,7 @@ export function describeField(node, root) {
         return {
           ...base,
           kind: "object",
-          fields: Object.keys(schema.properties).map(key => ({
+          fields: Object.keys(schema.properties).map((key) => ({
             key,
             field: describeField(schema.properties[key], root),
           })),
@@ -532,8 +530,8 @@ export function describeForm(schema) {
     paletteProperty: paletteProperty(schema),
     fields: Object
       .keys(properties)
-      .filter(key => !key.startsWith("$"))
-      .map(key => ({ key, field: describeField(properties[key], schema) })),
+      .filter((key) => !key.startsWith("$"))
+      .map((key) => ({ key, field: describeField(properties[key], schema) })),
   };
 }
 
@@ -603,11 +601,9 @@ function element(tag, attributes = {}, children = []) {
   for (const [key, value] of Object.entries(attributes)) {
     if (key === "class") {
       node.className = value;
-    }
-    else if (key === "text") {
+    } else if (key === "text") {
       node.textContent = value;
-    }
-    else {
+    } else {
       node.setAttribute(key, value);
     }
   }
@@ -733,8 +729,7 @@ function deleteValueAt(root, path) {
   const last = path.at(-1);
   if (Array.isArray(node)) {
     node.splice(Number(last), 1);
-  }
-  else {
+  } else {
     delete node[last];
   }
 }
@@ -789,14 +784,10 @@ function start(schema, defaults, mount) {
     // user touched. `deep_merge` replaces an array wholesale, so a config that
     // changed one entry has to carry every entry — which looks like the
     // non-defaults promise breaking and is in fact it being kept.
-    const wholesale = Object.keys(emitted).filter(key =>
-      Array.isArray(emitted[key])
-    );
+    const wholesale = Object.keys(emitted).filter((key) => Array.isArray(emitted[key]));
     note.textContent = wholesale.length === 0
       ? ""
-      : `${
-        wholesale.join(", ")
-      } came out complete rather than as a partial edit. `
+      : `${wholesale.join(", ")} came out complete rather than as a partial edit. `
         + "Arrays and scalars replace wholesale when the layers merge, so a list has to be emitted "
         + "whole or the parts you did not touch would be lost. This is the binary's behaviour, not a bug here.";
 
@@ -867,8 +858,7 @@ function start(schema, defaults, mount) {
     body.addEventListener("toggle", () => {
       if (body.open) {
         openGroups.add(groupKey);
-      }
-      else {
+      } else {
         openGroups.delete(groupKey);
       }
     });
@@ -882,9 +872,9 @@ function start(schema, defaults, mount) {
         // Filled by `refreshOutput`. A collapsed group that hid an edit you
         // made would be worse than no collapsing at all.
         element("span", {
-          class: "gen-changed",
+          "class": "gen-changed",
           "data-path": groupKey,
-          hidden: "",
+          "hidden": "",
         }),
       ]),
     );
@@ -946,9 +936,7 @@ function start(schema, defaults, mount) {
             element("option", { value: String(index), text: state.label }),
           );
         });
-        const active = field.states.findIndex(state =>
-          deepEqual(state.value, value ?? null)
-        );
+        const active = field.states.findIndex((state) => deepEqual(state.value, value ?? null));
         select.value = String(active < 0 ? field.states.length - 1 : active);
         select.addEventListener("change", () => {
           setValueAt(current, path, field.states[Number(select.value)].value);
@@ -984,7 +972,7 @@ function start(schema, defaults, mount) {
           field.description,
           scalarInput(
             attributes,
-            input => (input.value === "" ? null : Number(input.value)),
+            (input) => (input.value === "" ? null : Number(input.value)),
             path,
           ),
         );
@@ -1001,7 +989,7 @@ function start(schema, defaults, mount) {
         return row(
           label,
           field.description,
-          scalarInput(attributes, input => input.value, path),
+          scalarInput(attributes, (input) => input.value, path),
         );
       }
 
@@ -1031,21 +1019,21 @@ function start(schema, defaults, mount) {
       ? valueAt(current, path)
       : [0, 0, 0];
     const CHANNELS = ["red", "green", "blue"];
-    const inputs = [0, 1, 2].map(i =>
+    const inputs = [0, 1, 2].map((i) =>
       element("input", {
-        type: "number",
-        min: "0",
-        max: "255",
-        step: "1",
-        value: String(value[i] ?? 0),
-        class: "gen-rgb",
+        "type": "number",
+        "min": "0",
+        "max": "255",
+        "step": "1",
+        "value": String(value[i] ?? 0),
+        "class": "gen-rgb",
         "aria-label": `${label} ${CHANNELS[i]}`,
       })
     );
-    const hex = triple =>
+    const hex = (triple) =>
       "#"
       + triple
-        .map(n =>
+        .map((n) =>
           Math.max(0, Math.min(255, Number(n) || 0)).toString(16).padStart(
             2,
             "0",
@@ -1053,13 +1041,13 @@ function start(schema, defaults, mount) {
         )
         .join("");
     const picker = element("input", {
-      type: "color",
-      value: hex(value),
+      "type": "color",
+      "value": hex(value),
       "aria-label": `${label} colour picker`,
     });
 
     const push = () => {
-      const triple = inputs.map(input => Number(input.value) || 0);
+      const triple = inputs.map((input) => Number(input.value) || 0);
       setValueAt(current, path, triple);
       picker.value = hex(triple);
       refreshOutput();
@@ -1071,17 +1059,15 @@ function start(schema, defaults, mount) {
       input.addEventListener("input", push);
     }
     picker.addEventListener("input", () => {
-      const triple = [1, 3, 5].map(at =>
-        parseInt(picker.value.slice(at, at + 2), 16)
-      );
+      const triple = [1, 3, 5].map((at) => parseInt(picker.value.slice(at, at + 2), 16));
       inputs.forEach((input, i) => (input.value = String(triple[i])));
       setValueAt(current, path, triple);
       refreshOutput();
     });
 
     return element("div", {
-      class: "gen-row",
-      role: "group",
+      "class": "gen-row",
+      "role": "group",
       "aria-label": label,
     }, [
       element("span", { class: "gen-label", text: label }),
@@ -1099,7 +1085,7 @@ function start(schema, defaults, mount) {
     // its own name a screen reader announces the group and then an unlabelled
     // combo box, and there are 49 of them on the page.
     const select = element("select", {
-      class: "gen-mode",
+      "class": "gen-mode",
       "aria-label": `${label} — value kind`,
     });
     field.branches.forEach(({ label: name }, index) => {
@@ -1169,8 +1155,7 @@ function start(schema, defaults, mount) {
             [...path, key],
             structuredClone(shippedTable[key]),
           );
-        }
-        else {
+        } else {
           deleteValueAt(current, [...path, key]);
         }
         restructure();
@@ -1187,8 +1172,8 @@ function start(schema, defaults, mount) {
     // `placeholder` is not an accessible name — it is a hint, it disappears on
     // input, and some assistive tech never announces it.
     const keyInput = element("input", {
-      type: "text",
-      placeholder: "new key",
+      "type": "text",
+      "placeholder": "new key",
       "aria-label": `new ${label} key`,
     });
     const add = element("button", { type: "button", text: "Add" });
@@ -1199,8 +1184,7 @@ function start(schema, defaults, mount) {
         return;
       }
       if (FORBIDDEN_KEYS.includes(key)) {
-        error.textContent =
-          `\`${key}\` is dropped by the config merge at every depth, so it can never take effect.`;
+        error.textContent = `\`${key}\` is dropped by the config merge at every depth, so it can never take effect.`;
         return;
       }
       if (Object.hasOwn(table, key)) {
@@ -1228,7 +1212,7 @@ function start(schema, defaults, mount) {
     const body = collapsibleBody(box, path, items.length, "row");
 
     items.forEach((_, index) => {
-      const move = to => {
+      const move = (to) => {
         if (to < 0 || to >= items.length) {
           return;
         }
@@ -1291,10 +1275,8 @@ function start(schema, defaults, mount) {
         setValueAt(current, path, sanitized(JSON.parse(area.value)));
         error.textContent = "";
         refreshOutput();
-      }
-      catch {
-        error.textContent =
-          "Not valid JSON — the value below is unchanged until this parses.";
+      } catch {
+        error.textContent = "Not valid JSON — the value below is unchanged until this parses.";
       }
     });
     return element("label", { class: "gen-row" }, [
@@ -1329,10 +1311,8 @@ function start(schema, defaults, mount) {
     try {
       await navigator.clipboard.writeText(output.textContent);
       copied.textContent = "Copied.";
-    }
-    catch {
-      copied.textContent =
-        "The browser refused clipboard access — select the text above instead.";
+    } catch {
+      copied.textContent = "The browser refused clipboard access — select the text above instead.";
     }
   });
 
@@ -1393,7 +1373,7 @@ async function boot() {
   try {
     const [schema, defaults] = await Promise.all(
       ["./claude-status.schema.json", "./claude-status.defaults.json"].map(
-        async name => {
+        async (name) => {
           const response = await fetch(new URL(name, import.meta.url));
           if (!response.ok) {
             throw new Error(`${name}: ${response.status}`);
@@ -1403,16 +1383,14 @@ async function boot() {
       ),
     );
     start(schema, defaults, mount);
-  }
-  catch (error) {
+  } catch (error) {
     // Loud and specific. A generator that silently renders nothing looks
     // exactly like a generator nobody wired up, and the documentation below
     // this element is still the whole reference either way.
     mount.replaceChildren(
       element("p", {
         class: "gen-error",
-        text:
-          `The form could not load (${error.message}). The reference below is complete without it.`,
+        text: `The form could not load (${error.message}). The reference below is complete without it.`,
       }),
     );
   }

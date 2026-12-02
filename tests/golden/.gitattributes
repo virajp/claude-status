@@ -1,0 +1,5 @@
+# Repository-owned: bootstrap syncs the root .gitattributes, and git also reads
+# this file. Generated golden renders: raw ANSI plus private-use glyphs, and
+# deliberately without a trailing newline, because the renderer emits none.
+# Regenerate with `UPDATE_GOLDEN=1 cargo test --test golden`; never hand-edit.
+*.txt -text -diff

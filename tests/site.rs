@@ -38,7 +38,11 @@ fn tracked_files() -> Vec<String> {
         .current_dir(root())
         .output()
         .expect("git ls-files runs in a checkout");
-    assert!(listing.status.success(), "git ls-files failed: {}", String::from_utf8_lossy(&listing.stderr));
+    assert!(
+        listing.status.success(),
+        "git ls-files failed: {}",
+        String::from_utf8_lossy(&listing.stderr)
+    );
 
     let files: Vec<String> = std::str::from_utf8(&listing.stdout)
         .expect("git paths are utf-8 here")
@@ -49,7 +53,11 @@ fn tracked_files() -> Vec<String> {
 
     // A scan of nothing passes. Two earlier cycles shipped guards that could
     // not fail; this is what keeps these from joining them.
-    assert!(files.len() > 100, "git ls-files returned {} files — every scan below would be vacuous", files.len());
+    assert!(
+        files.len() > 100,
+        "git ls-files returned {} files — every scan below would be vacuous",
+        files.len()
+    );
     files
 }
 
@@ -64,7 +72,11 @@ fn read(rel: &str) -> String {
 /// Only `.html` files carry Tera comments; everything else is returned as-is.
 fn code(rel: &str) -> String {
     let text = read(rel);
-    if rel.ends_with(".html") { strip_tera_comments(&text) } else { text }
+    if rel.ends_with(".html") {
+        strip_tera_comments(&text)
+    } else {
+        text
+    }
 }
 
 /// Every tracked file under `dir` whose name ends in `ext`.
@@ -73,7 +85,10 @@ fn tracked_under(dir: &str, ext: &str) -> Vec<String> {
         .into_iter()
         .filter(|p| p.starts_with(dir) && p.ends_with(ext))
         .collect();
-    assert!(!found.is_empty(), "no tracked {ext} files under {dir} — this scan would be vacuous");
+    assert!(
+        !found.is_empty(),
+        "no tracked {ext} files under {dir} — this scan would be vacuous"
+    );
     found
 }
 
@@ -142,10 +157,14 @@ fn every_generated_control_asks_for_an_accessible_name() {
     let js = read("site/static/config-generator.js");
 
     for (construct, needle) in [
-        ("the oneOf mode switcher", "class: \"gen-mode\""),
-        ("an open map's add-a-key box", "placeholder: \"new key\""),
+        // The values only: dprint's `quoteProps = "consistent"` quotes a key
+        // when another key of the same object needs quotes (`"aria-label"`).
+        ("the oneOf mode switcher", "\"gen-mode\""),
+        ("an open map's add-a-key box", "\"new key\""),
     ] {
-        let at = js.find(needle).unwrap_or_else(|| panic!("{construct} is gone from the generator — this guard is now scanning for nothing"));
+        let at = js.find(needle).unwrap_or_else(|| {
+            panic!("{construct} is gone from the generator — this guard is now scanning for nothing")
+        });
         // The attribute bag is small; the name must be inside it, not merely
         // somewhere else in the file.
         let bag_end = js[at..].find("})").map(|e| at + e).unwrap_or(js.len());
@@ -159,9 +178,10 @@ fn every_generated_control_asks_for_an_accessible_name() {
 
 /// **Every tool the suite shells out to is declared where CI can see it.**
 ///
-/// `MISE_ENV=ci` loads `.config/mise.toml` and `.config/mise.ci.toml` and
-/// **not** `mise.dev.toml`. A tool declared only in the dev file resolves fine
-/// on a maintainer's machine and is simply absent on a runner.
+/// `MISE_ENV=ci` loads `.config/mise.toml` and each
+/// `.config/mise/conf.d/*/mise.ci.toml`, and **not** the `mise.dev.toml`
+/// beside them. A tool declared only in a dev file resolves fine on a
+/// maintainer's machine and is simply absent on a runner.
 ///
 /// That is not hypothetical. `dprint` lived in the dev file, and
 /// `tests/schema.rs::the_generated_schema_is_already_dprint_formatted` shells
@@ -176,25 +196,11 @@ fn every_generated_control_asks_for_an_accessible_name() {
 /// dressed up as a formatting complaint.
 #[test]
 fn every_tool_the_suite_shells_out_to_is_declared_for_ci() {
-    let base = read(".config/mise.toml");
-    // Declarations only, defensively. No comment in the block names a tool
-    // today, so this is not load-bearing yet — a control confirmed the guard
-    // goes red on a removed declaration either way. It is here because the
-    // block's comments explain tools by name as a matter of style, and three
+    // Declarations only, defensively: comment lines are dropped, because the
+    // seeds' comments explain tools by name as a matter of style, and three
     // other guards in this suite have already been caught reading prose as
-    // code. Cheaper to exclude comments now than to discover it later.
-    let base_tools: String = base
-        .split("[tools]")
-        .nth(1)
-        .unwrap_or("")
-        .split("\n[")
-        .next()
-        .unwrap_or("")
-        .lines()
-        .filter(|l| !l.trim_start().starts_with('#'))
-        .filter(|l| l.contains('='))
-        .collect::<Vec<_>>()
-        .join("\n");
+    // code.
+    let base_tools = ci_tool_declarations();
 
     let mut wanted: Vec<(String, String)> = Vec::new();
     for file in ["tests/schema.rs", "tests/site.rs", "tests/e2e.rs", "tests/release.rs"] {
@@ -228,8 +234,61 @@ fn every_tool_the_suite_shells_out_to_is_declared_for_ci() {
     assert_eq!(
         missing,
         Vec::<String>::new(),
-        "a tool the suite runs is not in `.config/mise.toml`'s [tools], so `MISE_ENV=ci` will not install it and the test that uses it fails on a runner and nowhere else"
+        "a tool the suite runs is in no `.config/mise/conf.d/*/mise.ci.toml`, so `MISE_ENV=ci` will not install it and the test that uses it fails on a runner and nowhere else"
     );
+}
+
+/// The tool declarations `MISE_ENV=ci` loads: the `[tools…]` tables of every
+/// `.config/mise/conf.d/*/mise.ci.toml`, comment lines dropped. The synced
+/// `.config/mise.toml` declares no tools at all.
+fn ci_tool_declarations() -> String {
+    let mut folders: Vec<PathBuf> = std::fs::read_dir(root().join(".config/mise/conf.d"))
+        .expect(".config/mise/conf.d is readable")
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    folders.sort();
+    let mut out = String::new();
+    for folder in folders {
+        let Ok(text) = std::fs::read_to_string(folder.join("mise.ci.toml")) else {
+            continue;
+        };
+        let mut in_tools = false;
+        for line in text.lines().map(str::trim) {
+            if line.starts_with('[') {
+                in_tools = line.starts_with("[tools");
+            }
+            if in_tools && !line.starts_with('#') {
+                out.push_str(line);
+                out.push('\n');
+            }
+        }
+    }
+    assert!(
+        !out.is_empty(),
+        "no `[tools]` table in any conf.d/*/mise.ci.toml — this scan is reading the wrong files"
+    );
+    out
+}
+
+/// The strings of the one-line Python list `<name> = [...]` in a task file.
+///
+/// Parsed rather than substring-matched: the tasks' explanatory comments name
+/// the same files in prose, so a `contains` would pass no matter what the list
+/// actually holds.
+fn py_list(task: &str, name: &str) -> Vec<String> {
+    let open = format!("{name} = [");
+    let line = task.lines().find(|l| l.starts_with(&open)).unwrap_or_else(|| {
+        panic!("the task no longer has a one-line `{open}...]` list — this scan is reading nothing")
+    });
+    line[open.len()..]
+        .split(']')
+        .next()
+        .unwrap_or("")
+        .split(',')
+        .map(|item| item.trim().trim_matches('"').to_string())
+        .filter(|item| !item.is_empty())
+        .collect()
 }
 
 /// The build output is not tracked either, and cannot become tracked by
@@ -279,7 +338,10 @@ fn every_internal_link_in_site_content_is_in_the_form_zola_check_validates() {
         .into_iter()
         .filter_map(|p| p.strip_prefix("site/static/").map(str::to_string))
         .collect();
-    assert!(!static_assets.is_empty(), "site/static/ is empty — the allowance below would be vacuous");
+    assert!(
+        !static_assets.is_empty(),
+        "site/static/ is empty — the allowance below would be vacuous"
+    );
 
     let mut offenders = Vec::new();
     for rel in tracked_under("site/content/", ".md") {
@@ -400,8 +462,14 @@ fn markdown_link_targets(text: &str) -> Vec<(usize, String)> {
 /// observe; the check is that the two globs stay what they are.
 #[test]
 fn a_binary_tag_and_a_site_tag_cannot_trigger_each_others_workflow() {
-    assert!(read(".github/workflows/release.yml").contains(r#"- "v*""#), "release.yml's tag glob moved");
-    assert!(read(".github/workflows/site.yml").contains(r#"- "site-v*""#), "site.yml's tag glob moved");
+    assert!(
+        read(".github/workflows/release.yml").contains(r#"- "v*""#),
+        "release.yml's tag glob moved"
+    );
+    assert!(
+        read(".github/workflows/site.yml").contains(r#"- "site-v*""#),
+        "site.yml's tag glob moved"
+    );
 
     // The property those two globs rest on, stated so it cannot be assumed
     // wrongly by whoever edits them next.
@@ -436,16 +504,32 @@ fn the_pull_request_path_builds_and_cannot_reach_a_deploy_secret() {
          including the one a pull request runs:\n{preamble}"
     );
 
-    assert!(jobs.len() >= 2, "expected at least a build and a deploy job, found {}", jobs.len());
+    assert!(
+        jobs.len() >= 2,
+        "expected at least a build and a deploy job, found {}",
+        jobs.len()
+    );
     let names: Vec<&str> = jobs.iter().map(|(n, _)| *n).collect();
-    assert!(names.contains(&"build"), "site.yml lost its `build` job; found {names:?}");
-    assert!(names.contains(&"deploy"), "site.yml lost its `deploy` job; found {names:?}");
+    assert!(
+        names.contains(&"build"),
+        "site.yml lost its `build` job; found {names:?}"
+    );
+    assert!(
+        names.contains(&"deploy"),
+        "site.yml lost its `deploy` job; found {names:?}"
+    );
 
     for (name, body) in &jobs {
         if *name == "build" {
-            assert!(body.contains("mise run site:build"), "the PR job no longer builds the site");
+            assert!(
+                body.contains("mise run site:build"),
+                "the PR job no longer builds the site"
+            );
             assert!(!body.contains("wrangler"), "the job a pull request runs deploys");
-            assert!(!body.contains("secrets."), "the job a pull request runs names a secret:\n{body}");
+            assert!(
+                !body.contains("secrets."),
+                "the job a pull request runs names a secret:\n{body}"
+            );
         } else {
             // Stated for every non-build job rather than for `deploy` by name,
             // so that adding a job cannot quietly create an unguarded path.
@@ -456,19 +540,33 @@ fn the_pull_request_path_builds_and_cannot_reach_a_deploy_secret() {
         }
     }
 
-    let deploy = jobs.iter().find(|(n, _)| *n == "deploy").map(|(_, b)| b).expect("checked above");
-    assert!(deploy.contains("secrets.CLOUDFLARE_API_TOKEN"), "the deploy job stopped authenticating");
+    let deploy = jobs
+        .iter()
+        .find(|(n, _)| *n == "deploy")
+        .map(|(_, b)| b)
+        .expect("checked above");
+    assert!(
+        deploy.contains("secrets.CLOUDFLARE_API_TOKEN"),
+        "the deploy job stopped authenticating"
+    );
 
     // Every secret in the file must sit inside a tag-guarded job, wherever it
     // was written.
-    let guarded: String = jobs.iter().filter(|(n, _)| *n != "build").map(|(_, b)| b.as_str()).collect();
+    let guarded: String = jobs
+        .iter()
+        .filter(|(n, _)| *n != "build")
+        .map(|(_, b)| b.as_str())
+        .collect();
     assert_eq!(
         workflow.matches("secrets.").count(),
         guarded.matches("secrets.").count(),
         "a `secrets.` reference lives outside a tag-guarded job"
     );
 
-    assert!(workflow.contains("pull_request:"), "site.yml has no pull_request trigger");
+    assert!(
+        workflow.contains("pull_request:"),
+        "site.yml has no pull_request trigger"
+    );
 
     // **The path filter, widened by `website/02-config-generator`.** The
     // generator page builds its form from the committed schema and the shipped
@@ -481,9 +579,13 @@ fn the_pull_request_path_builds_and_cannot_reach_a_deploy_secret() {
     // `install.md` joined them for a sharper version of the same reason: it is
     // the one page whose source lives outside `site/`, and the address it is
     // staged to is what every install prompt in both readmes hands an agent.
-    for path in
-        ["site/**", "schemas/**", "assets/claude-status.defaults.json", "install.md", ".config/mise/tasks/site/**"]
-    {
+    for path in [
+        "site/**",
+        "schemas/**",
+        "assets/claude-status.defaults.json",
+        "install.md",
+        ".config/mise/tasks/site/**",
+    ] {
         assert!(
             workflow.contains(&format!("- \"{path}\"")),
             "the pull_request path filter no longer covers {path}, so a change to it would not rebuild the site"
@@ -540,7 +642,10 @@ fn the_readme_is_a_pointer_and_not_a_second_configuration_reference() {
     let readme = read("readme.md");
 
     let lines = readme.lines().count();
-    assert!(lines < 100, "readme.md is {lines} lines — it is growing back into a second copy of the site");
+    assert!(
+        lines < 100,
+        "readme.md is {lines} lines — it is growing back into a second copy of the site"
+    );
 
     for fence in ["```json", "```jsonc"] {
         assert!(
@@ -560,12 +665,18 @@ fn the_readme_is_a_pointer_and_not_a_second_configuration_reference() {
         "descBudgetFraction",
         "sepThin",
     ] {
-        assert!(!readme.contains(key), "readme.md names the config key `{key}` — that reference lives on the site now");
+        assert!(
+            !readme.contains(key),
+            "readme.md names the config key `{key}` — that reference lives on the site now"
+        );
     }
 
     // And it points. A readme that dropped the configuration reference without
     // linking to where it went is worse than the one it replaced.
-    assert!(readme.contains("https://claude-status.virajp.dev"), "readme.md no longer links to the site");
+    assert!(
+        readme.contains("https://claude-status.virajp.dev"),
+        "readme.md no longer links to the site"
+    );
 }
 
 /// **The install page gives every runner the package can be run with.**
@@ -588,7 +699,8 @@ fn the_readme_is_a_pointer_and_not_a_second_configuration_reference() {
 #[test]
 fn the_install_page_names_every_runner_the_package_supports() {
     let page = read("site/content/install.md");
-    let manifest: serde_json::Value = serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
+    let manifest: serde_json::Value =
+        serde_json::from_str(&read("npm/package.json")).expect("npm/package.json is JSON");
     let package = manifest["name"].as_str().expect("the manifest names the package");
 
     for runner in ["npx", "pnpx", "bunx"] {
@@ -662,20 +774,16 @@ fn every_readme_image_is_tracked_in_this_repository() {
 ///
 /// **The behaviour contract used to be the second half of this pair**, and
 /// `spec-retirement` gated its own deletion on that pointer existing. With the
-/// contract gone the readme is no longer the only other place: the issue-form
-/// config sends anyone about to file a bug at the site too, and a dead link
-/// there reaches people at their least patient.
+/// contract gone the readme was the only other place it checked, with the
+/// issue-form config, until bootstrap took that file over.
 #[test]
 fn every_doc_that_sends_a_user_to_the_site_names_the_same_address() {
     const SITE: &str = "https://claude-status.virajp.dev";
 
     assert!(read("readme.md").contains(SITE), "readme.md no longer names the site");
-    assert!(
-        read(".github/ISSUE_TEMPLATE/config.yml").contains(SITE),
-        "the issue-form contact links no longer point at the site — they pointed at the \
-         behaviour contract until `spec-retirement` deleted it, and a link that 404s is worse \
-         than the one it replaced"
-    );
+    // `.github/ISSUE_TEMPLATE/config.yml` is not checked: bootstrap's github
+    // tool writes it from a template whose only links are the readme and the
+    // advisory form (docs/decisions.md, "The repository adopted bootstrap").
 }
 
 // ---------------------------------------------------------------------------
@@ -712,8 +820,15 @@ fn the_layout_carries_the_static_marks_of_a_readable_phone_page() {
 
     // The nav is anchors.
     let nav_at = base.find("<nav").expect("base.html has a nav");
-    let nav = &base[nav_at..base[nav_at..].find("</nav>").map(|i| nav_at + i).expect("the nav closes")];
-    assert!(nav.matches("<a ").count() >= 4, "the nav is no longer a set of plain links: {nav}");
+    let nav = &base[nav_at
+        ..base[nav_at..]
+            .find("</nav>")
+            .map(|i| nav_at + i)
+            .expect("the nav closes")];
+    assert!(
+        nav.matches("<a ").count() >= 4,
+        "the nav is no longer a set of plain links: {nav}"
+    );
 
     // The nav is anchors, and NOTHING INSIDE IT is a script. Narrower than the
     // scan this used to be, and deliberately so: `website/02-config-generator`
@@ -848,8 +963,15 @@ fn the_landing_page_screenshot_exists_and_is_a_png() {
     let path: &Path = &root().join("site/static/statusline.png");
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{} is missing: {e}", path.display()));
 
-    assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "site/static/statusline.png is not a PNG");
-    assert!(bytes.len() > 1024, "site/static/statusline.png is {} bytes — that is a placeholder, not a render", bytes.len());
+    assert!(
+        bytes.starts_with(b"\x89PNG\r\n\x1a\n"),
+        "site/static/statusline.png is not a PNG"
+    );
+    assert!(
+        bytes.len() > 1024,
+        "site/static/statusline.png is {} bytes — that is a placeholder, not a render",
+        bytes.len()
+    );
 
     // Either layer may carry the reference. It used to be markdown; the
     // redesign moved it into the template, because the hero needs the `<img>`
@@ -859,8 +981,15 @@ fn the_landing_page_screenshot_exists_and_is_a_png() {
     // moving it back — or into a shortcode — does not fail a test whose
     // subject is "the landing page shows the screenshot", which is what this
     // is actually about.
-    let landing = format!("{}{}", read("site/content/_index.md"), read("site/templates/index.html"));
-    assert!(landing.contains("statusline.png"), "the landing page no longer shows the screenshot");
+    let landing = format!(
+        "{}{}",
+        read("site/content/_index.md"),
+        read("site/templates/index.html")
+    );
+    assert!(
+        landing.contains("statusline.png"),
+        "the landing page no longer shows the screenshot"
+    );
 
     // And the reserved box matches the file, so the image landing does not
     // shift the page. The dimensions were wrong when the hero was first
@@ -951,8 +1080,8 @@ fn every_self_hosted_font_face_resolves_to_a_real_woff2() {
 
     for rel in refs {
         let path = root().join("site/static").join(rel);
-        let bytes = std::fs::read(&path)
-            .unwrap_or_else(|e| panic!("style.css asks for {rel}, which is not there: {e}"));
+        let bytes =
+            std::fs::read(&path).unwrap_or_else(|e| panic!("style.css asks for {rel}, which is not there: {e}"));
 
         // `wOF2`. A 404 page or an LFS pointer saved under the right name is
         // the realistic way this goes wrong, and both start with something
@@ -1004,8 +1133,19 @@ fn every_self_hosted_font_face_resolves_to_a_real_woff2() {
 fn every_page_carries_absolute_link_preview_tags() {
     let base = code("site/templates/base.html");
 
-    for tag in ["og:type", "og:title", "og:description", "og:url", "og:image", "og:image:width", "og:image:height"] {
-        assert!(base.contains(&format!("\"{tag}\"")), "base.html has no {tag} — a shared link unfurls with nothing");
+    for tag in [
+        "og:type",
+        "og:title",
+        "og:description",
+        "og:url",
+        "og:image",
+        "og:image:width",
+        "og:image:height",
+    ] {
+        assert!(
+            base.contains(&format!("\"{tag}\"")),
+            "base.html has no {tag} — a shared link unfurls with nothing"
+        );
     }
     for tag in ["twitter:card", "twitter:title", "twitter:image"] {
         assert!(base.contains(&format!("\"{tag}\"")), "base.html has no {tag}");
@@ -1013,7 +1153,10 @@ fn every_page_carries_absolute_link_preview_tags() {
 
     // The two that must stay absolute. `get_url` without the root-relative
     // filter is what makes them so.
-    for line in base.lines().filter(|l| l.contains("og:image") || l.contains("twitter:image")) {
+    for line in base
+        .lines()
+        .filter(|l| l.contains("og:image") || l.contains("twitter:image"))
+    {
         if line.contains("get_url") {
             assert!(
                 !line.contains("replace(from=config.base_url"),
@@ -1026,7 +1169,8 @@ fn every_page_carries_absolute_link_preview_tags() {
     // The card itself: a real PNG at the size the tags promise. A missing or
     // mis-sized image is a preview that silently renders as a grey box.
     let card = root().join("site/static/og-card.png");
-    let bytes = std::fs::read(&card).expect("site/static/og-card.png is missing — regenerate it with .config/og-card.py");
+    let bytes =
+        std::fs::read(&card).expect("site/static/og-card.png is missing — regenerate it with .config/og-card.py");
     assert!(bytes.starts_with(b"\x89PNG\r\n\x1a\n"), "og-card.png is not a PNG");
     let width = u32::from_be_bytes(bytes[16..20].try_into().unwrap());
     let height = u32::from_be_bytes(bytes[20..24].try_into().unwrap());
@@ -1064,26 +1208,26 @@ fn every_page_carries_absolute_link_preview_tags() {
 /// it only in the built output, where no source-reading test would see it.
 #[test]
 fn the_build_fingerprints_every_asset_that_can_change() {
-    let build = read(".config/mise/tasks/site/build");
+    let build = read(".config/mise/tasks/site/build.py");
 
-    let fingerprinted = build
-        .find("for asset in style.css")
-        .map(|at| {
-            let end = build[at..].find('\n').map(|e| at + e).unwrap_or(build.len());
-            build[at..end].to_string()
-        })
-        .expect("the build no longer has a fingerprint list — this guard is scanning for nothing");
+    let fingerprinted = py_list(&build, "FINGERPRINTED");
 
-    for asset in ["style.css", "copy-code.js", "config-generator.js", "statusline.png", "og-card.png"] {
+    for asset in [
+        "style.css",
+        "copy-code.js",
+        "config-generator.js",
+        "statusline.png",
+        "og-card.png",
+    ] {
         assert!(
-            fingerprinted.contains(asset),
+            fingerprinted.iter().any(|a| a == asset),
             "{asset} is not fingerprinted by site:build, so it ships at a stable address with an \
              `immutable` year on it — a changed file that no cache will ever go back for"
         );
     }
 
     assert!(
-        build.contains("for font in \"${PUB}\"/fonts/*.woff2"),
+        build.contains(r#"FONTS = "fonts/*.woff2""#),
         "the fonts are no longer fingerprinted; they are named inside style.css and must be hashed before it"
     );
 
@@ -1091,44 +1235,38 @@ fn the_build_fingerprints_every_asset_that_can_change() {
     // by relative name at runtime.
     for pinned in ["claude-status.schema.json", "claude-status.defaults.json"] {
         assert!(
-            !fingerprinted.contains(pinned),
+            !fingerprinted.iter().any(|a| a == pinned),
             "{pinned} is in the fingerprint list, but `config-generator.js` fetches it by relative \
              name — renaming it 404s the form in the built output only"
         );
     }
 
     // And the header file that the whole scheme exists to make safe.
-    assert!(build.contains("_headers"), "site:build no longer writes _headers, so nothing sets the immutable year");
-    assert!(build.contains("immutable"), "_headers no longer marks the fingerprinted assets immutable");
+    assert!(
+        build.contains("_headers"),
+        "site:build no longer writes _headers, so nothing sets the immutable year"
+    );
+    assert!(
+        build.contains("immutable"),
+        "_headers no longer marks the fingerprinted assets immutable"
+    );
 }
 
 // ---------------------------------------------------------------------------
 // The readme images, served from this site at an address that never moves
 // ---------------------------------------------------------------------------
 
-/// The word list from `site:assets`'s `for image in …; do` line.
-///
-/// Parsed rather than substring-matched, for the reason `staged_sources`
-/// records: the task's explanatory header names both images in prose, so a
-/// `contains` would pass no matter what the loop actually copied.
+/// The `IMAGES` list of `site:assets`, read by `py_list`.
 fn staged_images(assets: &str) -> Vec<String> {
-    let line = assets
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("for image in "))
-        .expect("site:assets still stages the readme images from a `for image in …; do` loop");
-
-    line.trim_start_matches("for image in ")
-        .trim_end_matches("; do")
-        .split_whitespace()
-        .map(str::to_string)
-        .collect()
+    py_list(assets, "IMAGES")
 }
 
 /// The two images the npm readme loads over https, and where `site:assets`
 /// stages them.
-const STAGED_MEDIA: [(&str, &str); 2] =
-    [("assets/lockup.png", "site/static/media/lockup.png"), ("assets/statusline.png", "site/static/media/statusline.png")];
+const STAGED_MEDIA: [(&str, &str); 2] = [
+    ("assets/lockup.png", "site/static/media/lockup.png"),
+    ("assets/statusline.png", "site/static/media/statusline.png"),
+];
 
 /// **The npm readme's images reach a browser without a tracked third copy.**
 ///
@@ -1150,7 +1288,7 @@ const STAGED_MEDIA: [(&str, &str); 2] =
 #[test]
 fn the_readme_images_are_staged_at_a_stable_address_rather_than_committed() {
     let ignore = read(".gitignore");
-    let assets = read(".config/mise/tasks/site/assets");
+    let assets = read(".config/mise/tasks/site/assets.py");
     let tracked = tracked_files();
 
     for (source, staged) in STAGED_MEDIA {
@@ -1197,8 +1335,10 @@ fn the_readme_images_are_staged_at_a_stable_address_rather_than_committed() {
     // and would never look at it.
     let mut by_task = staged_images(&assets);
     by_task.sort();
-    let mut by_test: Vec<String> =
-        STAGED_MEDIA.iter().map(|(source, _)| (*source).rsplit('/').next().expect("a filename").to_string()).collect();
+    let mut by_test: Vec<String> = STAGED_MEDIA
+        .iter()
+        .map(|(source, _)| (*source).rsplit('/').next().expect("a filename").to_string())
+        .collect();
     by_test.sort();
     assert_eq!(
         by_task, by_test,
@@ -1283,12 +1423,12 @@ fn the_agent_runbook_is_staged_at_the_address_every_install_prompt_names() {
         ".gitignore no longer ignores {STAGED_COPY}, so the next build leaves it ready to be committed by accident"
     );
     assert!(
-        read("dprint.json").contains(&format!("\"{STAGED_COPY}\"")),
-        "dprint.json no longer excludes {STAGED_COPY} — the formatter would rewrite a file that has to stay \
+        read("dprint.jsonc").contains(&format!("\"{STAGED_COPY}\"")),
+        "dprint.jsonc no longer excludes {STAGED_COPY} — the formatter would rewrite a file that has to stay \
          byte-identical to {SOURCE}"
     );
     assert!(
-        read(".config/mise/tasks/site/assets").contains("${SITE_STATIC}/install.md"),
+        read(".config/mise/tasks/site/assets.py").contains(r#"f"{site_static}/install.md""#),
         "site:assets no longer stages {SOURCE}, so every prompt already published points at a 404"
     );
 
@@ -1296,13 +1436,9 @@ fn the_agent_runbook_is_staged_at_the_address_every_install_prompt_names() {
     // name is one no already-published prompt can chase — the same argument
     // that keeps `media/` out of the fingerprint list, which is an explicit set
     // of names rather than a glob precisely so this holds by construction.
-    let build = read(".config/mise/tasks/site/build");
-    let fingerprinted = build
-        .lines()
-        .find(|l| l.trim_start().starts_with("for asset in style.css"))
-        .expect("the build no longer has a fingerprint list — this guard is scanning for nothing");
+    let fingerprinted = py_list(&read(".config/mise/tasks/site/build.py"), "FINGERPRINTED");
     assert!(
-        !fingerprinted.contains("install.md"),
+        !fingerprinted.iter().any(|a| a.contains("install.md")),
         "install.md is fingerprinted, so it ships at an address that changes every deploy while every \
          published prompt still names the old one"
     );
@@ -1343,22 +1479,14 @@ fn the_agent_runbook_is_staged_at_the_address_every_install_prompt_names() {
 /// fix.
 #[test]
 fn the_readme_images_the_npm_package_points_at_are_never_fingerprinted() {
-    let build = read(".config/mise/tasks/site/build");
-
-    let listed: Vec<String> = build
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("for asset in "))
-        .expect("the build no longer has a fingerprint list — this guard is scanning for nothing")
-        .trim_start_matches("for asset in ")
-        .trim_end_matches("; do")
-        .split_whitespace()
-        .map(str::to_string)
-        .collect();
+    let listed = py_list(&read(".config/mise/tasks/site/build.py"), "FINGERPRINTED");
 
     // The list is the one the other guards read, so a parse that has stopped
     // working is caught here rather than read as a clean pass.
-    assert!(listed.contains(&"style.css".to_string()), "the fingerprint list parsed as {listed:?}");
+    assert!(
+        listed.contains(&"style.css".to_string()),
+        "the fingerprint list parsed as {listed:?}"
+    );
 
     let hashed_media: Vec<&String> = listed.iter().filter(|a| a.starts_with("media/")).collect();
     assert!(
@@ -1421,22 +1549,24 @@ fn header_rules(text: &str) -> Vec<(String, Vec<String>)> {
     rules
 }
 
-/// The literal text `site:build` writes into `_headers`, from its heredocs.
-/// The per-asset rules in between are emitted by a loop and are not here.
+/// The literal text `site:build` writes into `_headers`, from its
+/// `HEADERS_HEAD` and `HEADERS_TAIL` strings. The per-asset rules in between
+/// are emitted by a loop and are not here.
 fn headers_heredocs(build: &str) -> String {
-    const OPEN: &str = "cat <<'HEADERS'\n";
     let mut out = String::new();
-    let mut rest = build;
     let mut found = 0;
-    while let Some(at) = rest.find(OPEN) {
-        rest = &rest[at + OPEN.len()..];
-        let end = rest.find("\nHEADERS").expect("a heredoc that opens also closes");
+    for name in ["HEADERS_HEAD", "HEADERS_TAIL"] {
+        let open = format!("{name} = \"\"\"\\\n");
+        let Some(at) = build.find(&open) else { continue };
+        let rest = &build[at + open.len()..];
+        let end = rest.find("\"\"\"").expect("a string that opens also closes");
         out.push_str(&rest[..end]);
-        out.push('\n');
-        rest = &rest[end..];
         found += 1;
     }
-    assert!(found >= 2, "found {found} `_headers` heredoc(s) in site:build — this scan is reading the wrong thing");
+    assert!(
+        found >= 2,
+        "found {found} `_headers` string(s) in site:build — this scan is reading the wrong thing"
+    );
     out
 }
 
@@ -1465,11 +1595,20 @@ fn the_generated_headers_cannot_make_media_immutable() {
     // matcher must reproduce the greedy splat. If `/*.png` ever stops matching
     // a path two segments deep here, this test is measuring nothing and a
     // revert to the glob would sail through it.
-    assert!(header_rule_matches("/*.png", "/media/lockup.png"), "the splat is not being matched greedily across `/`");
-    assert!(header_rule_matches("/*", "/media/lockup.png"), "`/*` must match everything");
-    assert!(!header_rule_matches("/lockup.abcdef123456.png", "/media/lockup.abcdef123456.png"), "an exact path matched a subdirectory");
+    assert!(
+        header_rule_matches("/*.png", "/media/lockup.png"),
+        "the splat is not being matched greedily across `/`"
+    );
+    assert!(
+        header_rule_matches("/*", "/media/lockup.png"),
+        "`/*` must match everything"
+    );
+    assert!(
+        !header_rule_matches("/lockup.abcdef123456.png", "/media/lockup.abcdef123456.png"),
+        "an exact path matched a subdirectory"
+    );
 
-    let build = read(".config/mise/tasks/site/build");
+    let build = read(".config/mise/tasks/site/build.py");
     let literal = headers_heredocs(&build);
 
     // Every rule written literally into the file. None of them may carry
@@ -1503,11 +1642,11 @@ fn the_generated_headers_cannot_make_media_immutable() {
     // output, one exact path each. A second list kept alongside is the drift
     // the generated file exists to rule out.
     assert!(
-        build.contains(r#"for hashed in "${HASHED[@]}"#),
+        build.contains("for hashed in hashed_paths"),
         "the immutable rules are no longer emitted from what was fingerprinted"
     );
     assert!(
-        build.contains(r#"printf '/%s\n  Cache-Control: public, max-age=31536000, immutable\n' "${hashed}""#),
+        build.contains(r#"IMMUTABLE_RULE = "/{}\n  Cache-Control: public, max-age=31536000, immutable\n""#),
         "the per-asset rule is no longer one exact path carrying the immutable year"
     );
 
@@ -1521,8 +1660,10 @@ fn the_generated_headers_cannot_make_media_immutable() {
     }
 
     let rules = header_rules(&std::fs::read_to_string(&built).expect("the built _headers is readable"));
-    let immutable: Vec<&(String, Vec<String>)> =
-        rules.iter().filter(|(_, headers)| headers.iter().any(|h| h.contains("immutable"))).collect();
+    let immutable: Vec<&(String, Vec<String>)> = rules
+        .iter()
+        .filter(|(_, headers)| headers.iter().any(|h| h.contains("immutable")))
+        .collect();
     assert!(
         immutable.len() >= 5,
         "only {} immutable rule(s) in the built _headers — the fingerprinted assets are not being given their \
@@ -1531,8 +1672,11 @@ fn the_generated_headers_cannot_make_media_immutable() {
     );
 
     for path in MEDIA {
-        let holding: Vec<&String> =
-            immutable.iter().filter(|(pattern, _)| header_rule_matches(pattern, path)).map(|(pattern, _)| pattern).collect();
+        let holding: Vec<&String> = immutable
+            .iter()
+            .filter(|(pattern, _)| header_rule_matches(pattern, path))
+            .map(|(pattern, _)| pattern)
+            .collect();
         assert!(
             holding.is_empty(),
             "{path} is matched by the immutable rule(s) {holding:?}. That address is named by every published \
@@ -1544,7 +1688,9 @@ fn the_generated_headers_cannot_make_media_immutable() {
         // whatever the host feels like, which is not a decision anyone made.
         let applying: Vec<&String> = rules
             .iter()
-            .filter(|(pattern, headers)| header_rule_matches(pattern, path) && headers.iter().any(|h| h.starts_with("Cache-Control:")))
+            .filter(|(pattern, headers)| {
+                header_rule_matches(pattern, path) && headers.iter().any(|h| h.starts_with("Cache-Control:"))
+            })
             .map(|(pattern, _)| pattern)
             .collect();
         assert_eq!(
@@ -1560,7 +1706,7 @@ fn the_generated_headers_cannot_make_media_immutable() {
 // website/02-config-generator — the schema-driven form
 // ---------------------------------------------------------------------------
 
-/// The word list from `site:assets`'s `for source in …; do` line.
+/// The `SOURCES` list of `site:assets`, read by `py_list`.
 ///
 /// Parsed, not substring-matched. The assert below used to ask whether the task
 /// file *contained* each source path anywhere, and the task's own explanatory
@@ -1569,23 +1715,19 @@ fn the_generated_headers_cannot_make_media_immutable() {
 /// do: it is prose about why two files exist, not a manifest) left a green
 /// suite and a generator page fetching a 404.
 fn staged_sources(assets: &str) -> Vec<String> {
-    let line = assets
-        .lines()
-        .map(str::trim)
-        .find(|l| l.starts_with("for source in "))
-        .expect("site:assets still stages its inputs from a `for source in …; do` loop");
-
-    line.trim_start_matches("for source in ")
-        .trim_end_matches("; do")
-        .split_whitespace()
-        .map(str::to_string)
-        .collect()
+    py_list(assets, "SOURCES")
 }
 
 /// Both files the config generator loads, and where `site:assets` stages them.
 const STAGED: [(&str, &str); 2] = [
-    ("schemas/claude-status.schema.json", "site/static/claude-status.schema.json"),
-    ("assets/claude-status.defaults.json", "site/static/claude-status.defaults.json"),
+    (
+        "schemas/claude-status.schema.json",
+        "site/static/claude-status.schema.json",
+    ),
+    (
+        "assets/claude-status.defaults.json",
+        "site/static/claude-status.defaults.json",
+    ),
 ];
 
 /// **The two documents reach the browser without a tracked second copy.**
@@ -1610,8 +1752,8 @@ const STAGED: [(&str, &str); 2] = [
 #[test]
 fn the_schema_and_the_shipped_defaults_are_staged_rather_than_committed() {
     let ignore = read(".gitignore");
-    let dprint = read("dprint.json");
-    let assets = read(".config/mise/tasks/site/assets");
+    let dprint = read("dprint.jsonc");
+    let assets = read(".config/mise/tasks/site/assets.py");
     let tracked = tracked_files();
 
     for (source, staged) in STAGED {
@@ -1625,7 +1767,7 @@ fn the_schema_and_the_shipped_defaults_are_staged_rather_than_committed() {
         );
         assert!(
             dprint.contains(&format!("\"{staged}\"")),
-            "dprint.json no longer excludes {staged} — the formatter would rewrite a file that has to stay byte-identical to {source}"
+            "dprint.jsonc no longer excludes {staged} — the formatter would rewrite a file that has to stay byte-identical to {source}"
         );
         assert!(
             staged_sources(&assets).iter().any(|s| s == source),
@@ -1652,7 +1794,7 @@ fn the_schema_and_the_shipped_defaults_are_staged_rather_than_committed() {
         }
     }
 
-    // Neither list may grow without the other. `.gitignore` and `dprint.json`
+    // Neither list may grow without the other. `.gitignore` and `dprint.jsonc`
     // name the staged copies by exact path, so a third file staged by the task
     // alone would be neither ignored nor dprint-excluded — exactly the
     // formatter-versus-generator trap this test exists to prevent — and every
@@ -1672,7 +1814,7 @@ fn the_schema_and_the_shipped_defaults_are_staged_rather_than_committed() {
     // renders an error where the form should be.
     for task in ["build", "serve"] {
         assert!(
-            read(&format!(".config/mise/tasks/site/{task}")).contains(r#"depends=["site:assets"]"#),
+            read(&format!(".config/mise/tasks/site/{task}.py")).contains(r#"depends=["site:assets"]"#),
             "site:{task} no longer depends on site:assets"
         );
     }
@@ -1705,7 +1847,11 @@ fn the_schema_and_the_shipped_defaults_are_staged_rather_than_committed() {
 #[test]
 fn no_config_key_is_hard_coded_into_the_pages_that_build_the_form() {
     let names = schema_property_names();
-    assert!(names.len() > 30, "found only {} schema property names — this scan would be weak", names.len());
+    assert!(
+        names.len() > 30,
+        "found only {} schema property names — this scan would be weak",
+        names.len()
+    );
 
     let mut sources: Vec<String> = tracked_under("site/templates/", ".html");
     sources.extend(tracked_under("site/static/", ".js"));
@@ -1734,9 +1880,19 @@ fn no_config_key_is_hard_coded_into_the_pages_that_build_the_form() {
     // that could not tell the difference.
     let probe = "const x = \"palette\"; // and a comment saying \"palette\"";
     let found = string_literals(probe);
-    assert_eq!(found, vec!["palette".to_string()], "the literal scanner is not reading what it claims to");
-    assert!(names.contains("palette"), "the schema no longer has the key this control is built on");
-    assert!(!names.contains("paletteProperty"), "the control's lookalike is a real key now; pick another");
+    assert_eq!(
+        found,
+        vec!["palette".to_string()],
+        "the literal scanner is not reading what it claims to"
+    );
+    assert!(
+        names.contains("palette"),
+        "the schema no longer has the key this control is built on"
+    );
+    assert!(
+        !names.contains("paletteProperty"),
+        "the control's lookalike is a real key now; pick another"
+    );
 }
 
 /// Every `properties` key anywhere in the committed schema.
@@ -1832,8 +1988,14 @@ fn the_generator_page_reads_as_documentation_without_its_script() {
         page.contains(r#"<div id="config-generator">"#),
         "the generator page lost the element the script mounts into"
     );
-    assert!(!page.contains("<script"), "the generator's markdown grew a script — the module belongs in the template");
-    assert!(!page.contains("<noscript"), "a <noscript> block is a second copy of the docs that nothing checks");
+    assert!(
+        !page.contains("<script"),
+        "the generator's markdown grew a script — the module belongs in the template"
+    );
+    assert!(
+        !page.contains("<noscript"),
+        "a <noscript> block is a second copy of the docs that nothing checks"
+    );
 
     // The facts a user needs in order to write this file by hand, which is
     // what "readable documentation" has to mean here. Each is a rule the form
@@ -1850,7 +2012,10 @@ fn the_generator_page_reads_as_documentation_without_its_script() {
         "projectName", // the one key that belongs in the other file
         "__proto__",   // the key names that can never take effect
     ] {
-        assert!(page.contains(fact), "the generator page no longer explains {fact:?} — with the script off, nothing else does");
+        assert!(
+            page.contains(fact),
+            "the generator page no longer explains {fact:?} — with the script off, nothing else does"
+        );
     }
 
     // And it survives the build, outside any script.
@@ -1870,7 +2035,10 @@ fn the_generator_page_reads_as_documentation_without_its_script() {
             before_script.contains("~/.config/claude-status/config.json"),
             "the built page's reference is not present ahead of its script"
         );
-        assert!(before_script.contains(r#"id="config-generator""#), "the built page lost the mount element");
+        assert!(
+            before_script.contains(r#"id="config-generator""#),
+            "the built page lost the mount element"
+        );
     } else {
         eprintln!("skipped the built-page check: run `mise run site:build` in this checkout");
     }
@@ -1911,8 +2079,16 @@ fn the_generators_pure_core_holds_against_the_real_schema() {
     };
 
     let dir = tempfile::TempDir::new().expect("a temp dir");
-    std::fs::copy(root().join("site/static/config-generator.js"), dir.path().join("generator.mjs")).expect("the module copies");
-    std::fs::copy(root().join("tests/js/generator.test.mjs"), dir.path().join("generator.test.mjs")).expect("the harness copies");
+    std::fs::copy(
+        root().join("site/static/config-generator.js"),
+        dir.path().join("generator.mjs"),
+    )
+    .expect("the module copies");
+    std::fs::copy(
+        root().join("tests/js/generator.test.mjs"),
+        dir.path().join("generator.test.mjs"),
+    )
+    .expect("the harness copies");
 
     let run = |extra: &[&str]| {
         std::process::Command::new(&node)
@@ -1950,5 +2126,7 @@ fn the_generators_pure_core_holds_against_the_real_schema() {
 /// `node` if it is on PATH, resolved the way a shell would.
 fn node_on_path() -> Option<PathBuf> {
     let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path).map(|dir| dir.join("node")).find(|candidate| candidate.is_file())
+    std::env::split_paths(&path)
+        .map(|dir| dir.join("node"))
+        .find(|candidate| candidate.is_file())
 }

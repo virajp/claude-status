@@ -81,12 +81,22 @@ const DEFAULT_DESC_BUDGET_FRACTION: f64 = 0.45;
 // attribute under `serde` would make one mistyped key discard the whole config
 // (see [`Config::new`]), which is the outcome the third invariant forbids.
 #[cfg_attr(feature = "schema", schemars(rename = "claude-status config", deny_unknown_fields))]
-#[cfg_attr(feature = "schema", schemars(description = "Configuration for the claude-status binary. Three layers, deep-merged low to high: the defaults embedded in the binary, ~/.config/claude-status/config.json, and <repo-root>/.config/claude-status.json. Objects merge key by key; arrays and scalars replace wholesale. The repo layer may set projectName and nothing else; any other key in it is ignored, and named by --doctor. Nothing in the binary ever writes either file."))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(
+        description = "Configuration for the claude-status binary. Three layers, deep-merged low to high: the defaults embedded in the binary, ~/.config/claude-status/config.json, and <repo-root>/.config/claude-status.json. Objects merge key by key; arrays and scalars replace wholesale. The repo layer may set projectName and nothing else; any other key in it is ignored, and named by --doctor. Nothing in the binary ever writes either file."
+    )
+)]
 #[serde(default, rename_all = "camelCase")]
 pub struct Config {
     /// Thresholds the `--caps-hook` actuator measures usage against. Typed by
     /// [`crate::caps`], which owns both the shape and the per-key fallback.
-    #[cfg_attr(feature = "schema", schemars(description = "Thresholds the `--caps-hook` PostToolUse actuator measures usage against, as percentages. When one is exceeded the hook injects a directive telling the agent to hand off and stop, once per escalation. Resolved through all three config layers like any other key, so a repo-level file overrides your user one outright — there is no tighten-only clamp. A key that is absent, negative, non-numeric or above 1000 falls back to its shipped default; `0` is a real cap meaning \"breach on any usage at all\"."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Thresholds the `--caps-hook` PostToolUse actuator measures usage against, as percentages. When one is exceeded the hook injects a directive telling the agent to hand off and stop, once per escalation. Resolved through all three config layers like any other key, so a repo-level file overrides your user one outright — there is no tighten-only clamp. A key that is absent, negative, non-numeric or above 1000 falls back to its shipped default; `0` is a real cap meaning \"breach on any usage at all\"."
+        )
+    )]
     pub caps: Caps,
     /// The repo-level display name. Never shipped in the defaults — it is a
     /// per-repo key — so this is the one field whose default is `None`.
@@ -96,55 +106,110 @@ pub struct Config {
     /// `["string", "null"]` would additionally invite an explicit `null`,
     /// which `project_name` reads as absent rather than as a name.
     #[cfg_attr(feature = "schema", schemars(with = "String"))]
-    #[cfg_attr(feature = "schema", schemars(description = "The name the `project` segment draws in place of the derived one — the repository's `owner/repo` from its `origin`, or its `parent/base` directory. **Repo-level only** — it belongs in `<repo-root>/.config/claude-status.json` and ships in neither the embedded defaults nor a seeded user config. The glyph is chosen by how the repository was identified, never by this key."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "The name the `project` segment draws in place of the derived one — the repository's `owner/repo` from its `origin`, or its `parent/base` directory. **Repo-level only** — it belongs in `<repo-root>/.config/claude-status.json` and ships in neither the embedded defaults nor a seeded user config. The glyph is chosen by how the repository was identified, never by this key."
+        )
+    )]
     #[serde(deserialize_with = "project_name")]
     pub project_name: Option<String>,
-    #[cfg_attr(feature = "schema", schemars(with = "std::collections::BTreeMap<String, schema::RgbTriple>"))]
-    #[cfg_attr(feature = "schema", schemars(description = "Named colours as 24-bit RGB triples. Referenced by name anywhere a colour is expected."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(with = "std::collections::BTreeMap<String, schema::RgbTriple>")
+    )]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Named colours as 24-bit RGB triples. Referenced by name anywhere a colour is expected."
+        )
+    )]
     #[serde(deserialize_with = "palette")]
     pub palette: Palette,
-    #[cfg_attr(feature = "schema", schemars(description = "Powerline divider glyphs (require a Nerd Font)."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Powerline divider glyphs (require a Nerd Font).")
+    )]
     #[serde(deserialize_with = "powerline_block")]
     pub powerline: PowerlineConfig,
     /// The foreground for a segment that sets no `fg` of its own. A [`Value`]
     /// because it is a colour spec, resolved by [`color::resolve`].
     #[cfg_attr(feature = "schema", schemars(with = "schema::ColorSpec"))]
-    #[cfg_attr(feature = "schema", schemars(description = "Foreground colour for segments that don't set their own `fg`."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Foreground colour for segments that don't set their own `fg`.")
+    )]
     pub default_fg: Option<Value>,
-    #[cfg_attr(feature = "schema", schemars(description = "The fixed-width meter used by the `context` segment."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The fixed-width meter used by the `context` segment.")
+    )]
     #[serde(deserialize_with = "gauge_block")]
     pub gauge: Gauge,
     /// The raw `worktreePattern`. It is compiled — and can fail to compile —
     /// in [`Config::worktree_matcher`], not here.
-    #[cfg_attr(feature = "schema", schemars(description = "Case-insensitive regex matched against path components to detect a git worktree checkout; the subpath after the matched component feeds the `worktree` segment."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Case-insensitive regex matched against path components to detect a git worktree checkout; the subpath after the matched component feeds the `worktree` segment."
+        )
+    )]
     #[serde(deserialize_with = "worktree_pattern")]
     pub worktree_pattern: String,
     /// An open map: the keys are the glyph names the segment builders ask for.
-    #[cfg_attr(feature = "schema", schemars(description = "Glyph per data type. Keys consumed by the script: model, context, win5h, win7d, reset, session, cost, spend, duration, projectGit, projectGithub, projectGitlab, projectRemote, worktree, folder, branch, ahead, dirtyAdd, dirtyDel, dirtyMix, agent, tokens."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Glyph per data type. Keys consumed by the script: model, context, win5h, win7d, reset, session, cost, spend, duration, projectGit, projectGithub, projectGitlab, projectRemote, worktree, folder, branch, ahead, dirtyAdd, dirtyDel, dirtyMix, agent, tokens."
+        )
+    )]
     #[serde(deserialize_with = "glyph_table")]
     pub symbols: BTreeMap<String, String>,
     /// Owned by [`crate::spend`], for the same reason `caps` is owned by
     /// [`crate::caps`]: the module that reads a block should own its shape.
-    #[cfg_attr(feature = "schema", schemars(description = "The `spend` segment — the account's monthly budget (claude.ai → Settings → Usage), fetched by a detached background refresh into a machine-global cache (~/.cache/claude-status/spend.json; override with $CLAUDE_STATUS_SPEND_CACHE). A render never fetches."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "The `spend` segment — the account's monthly budget (claude.ai → Settings → Usage), fetched by a detached background refresh into a machine-global cache (~/.cache/claude-status/spend.json; override with $CLAUDE_STATUS_SPEND_CACHE). A render never fetches."
+        )
+    )]
     #[serde(deserialize_with = "spend_block")]
     pub spend: SpendConfig,
     /// An open map keyed by a task's `type`, plus the `_default` entry.
-    #[cfg_attr(feature = "schema", schemars(description = "Subagent `type` (lower-cased) -> glyph. `_default` is the fallback for unknown types."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Subagent `type` (lower-cased) -> glyph. `_default` is the fallback for unknown types."
+        )
+    )]
     #[serde(deserialize_with = "glyph_table")]
     pub type_symbols: BTreeMap<String, String>,
     /// An open map: the keys are segment ids, and a user may style a segment
     /// this build does not know about.
-    #[cfg_attr(feature = "schema", schemars(description = "Default styling per main-bar segment id (model, context, rl5h, rl7d, rl7dm, session, cost, spend, duration, project, worktree, branch). Overridden inline by an object entry in `lines`."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Default styling per main-bar segment id (model, context, rl5h, rl7d, rl7dm, session, cost, spend, duration, project, worktree, branch). Overridden inline by an object entry in `lines`."
+        )
+    )]
     #[serde(deserialize_with = "style_table")]
     pub segments: BTreeMap<String, SegmentStyle>,
     /// [`SegmentEntry`] has no [`Deserialize`] at all — it is built through
     /// [`From<Value>`], which cannot fail — so there is nothing for a derive to
     /// read the shape off. [`schema::SegmentEntrySchema`] carries it instead.
     #[cfg_attr(feature = "schema", schemars(with = "Vec<Vec<schema::SegmentEntrySchema>>"))]
-    #[cfg_attr(feature = "schema", schemars(description = "Ordered list of rows; each row is an ordered list of segment entries. A row that resolves to no visible segments is dropped."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Ordered list of rows; each row is an ordered list of segment entries. A row that resolves to no visible segments is dropped."
+        )
+    )]
     #[serde(deserialize_with = "lines")]
     pub lines: Vec<Vec<SegmentEntry>>,
-    #[cfg_attr(feature = "schema", schemars(description = "Configuration for the subagent panel surface."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Configuration for the subagent panel surface.")
+    )]
     #[serde(deserialize_with = "subagent_block")]
     pub subagent: SubagentConfig,
 }
@@ -172,9 +237,10 @@ impl Config {
             return Self::default();
         }
         serde_json::from_value(root).unwrap_or_else(|e| {
-            crate::_shared::diag(crate::_shared::paint::Health::Warn, &format!(
-                "claude-status: the merged config could not be read ({e}); using the shipped defaults"
-            ));
+            crate::_shared::diag(
+                crate::_shared::paint::Health::Warn,
+                &format!("claude-status: the merged config could not be read ({e}); using the shipped defaults"),
+            );
             Self::default()
         })
     }
@@ -205,13 +271,18 @@ impl Config {
         // An *empty* pattern falls back too. It would otherwise match every
         // path component, making the last match always the final one, so the
         // worktree prefix would silently vanish instead of erroring.
-        let pattern = Some(self.worktree_pattern.as_str()).filter(|p| !p.is_empty()).unwrap_or(DEFAULT_WORKTREE_PATTERN);
+        let pattern = Some(self.worktree_pattern.as_str())
+            .filter(|p| !p.is_empty())
+            .unwrap_or(DEFAULT_WORKTREE_PATTERN);
         match Matcher::compile(pattern) {
             Ok(m) => m,
             Err(e) => {
-                crate::_shared::diag(crate::_shared::paint::Health::Warn, &format!(
-                    "claude-status: worktreePattern {pattern:?} is not a valid regex ({e}); using {DEFAULT_WORKTREE_PATTERN:?}"
-                ));
+                crate::_shared::diag(
+                    crate::_shared::paint::Health::Warn,
+                    &format!(
+                        "claude-status: worktreePattern {pattern:?} is not a valid regex ({e}); using {DEFAULT_WORKTREE_PATTERN:?}"
+                    ),
+                );
                 Matcher::compile(DEFAULT_WORKTREE_PATTERN).expect("the default pattern is a literal")
             }
         }
@@ -265,10 +336,16 @@ pub struct PowerlineConfig {
     #[cfg_attr(feature = "schema", schemars(description = "Rounded left cap that opens each line."))]
     #[serde(deserialize_with = "separator")]
     pub cap: String,
-    #[cfg_attr(feature = "schema", schemars(description = "Right-fill triangle between differently-coloured segments."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Right-fill triangle between differently-coloured segments.")
+    )]
     #[serde(deserialize_with = "separator")]
     pub sep: String,
-    #[cfg_attr(feature = "schema", schemars(description = "Thin divider used when two neighbours share a background."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Thin divider used when two neighbours share a background.")
+    )]
     #[serde(deserialize_with = "separator")]
     pub sep_thin: String,
     /// The seam colour between two same-background segments. A colour spec,
@@ -298,7 +375,12 @@ impl PowerlineConfig {
     /// shipped glyphs instead would put separators on a bar that never had
     /// them.
     fn unstyled() -> Self {
-        Self { cap: String::new(), sep: String::new(), sep_thin: String::new(), thin_fg: None }
+        Self {
+            cap: String::new(),
+            sep: String::new(),
+            sep_thin: String::new(),
+            thin_fg: None,
+        }
     }
 }
 
@@ -330,7 +412,11 @@ pub struct Gauge {
 
 impl Default for Gauge {
     fn default() -> Self {
-        Self { width: DEFAULT_GAUGE_WIDTH, filled: "\u{25b0}".into(), empty: "\u{25b1}".into() }
+        Self {
+            width: DEFAULT_GAUGE_WIDTH,
+            filled: "\u{25b0}".into(),
+            empty: "\u{25b1}".into(),
+        }
     }
 }
 
@@ -344,14 +430,20 @@ impl Default for Gauge {
 /// fall through.
 #[derive(Debug, Default, PartialEq, Deserialize, Serialize)]
 #[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[cfg_attr(feature = "schema", schemars(rename = "style", deny_unknown_fields, description = ""))]
+#[cfg_attr(
+    feature = "schema",
+    schemars(rename = "style", deny_unknown_fields, description = "")
+)]
 #[serde(default)]
 pub struct SegmentStyle {
     #[cfg_attr(feature = "schema", schemars(with = "schema::ColorSpec"))]
     #[cfg_attr(feature = "schema", schemars(description = "Background colour for this segment."))]
     pub bg: Option<Value>,
     #[cfg_attr(feature = "schema", schemars(with = "schema::ColorSpec"))]
-    #[cfg_attr(feature = "schema", schemars(description = "Foreground colour. Unset falls through to `defaultFg`."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Foreground colour. Unset falls through to `defaultFg`.")
+    )]
     pub fg: Option<Value>,
     /// Read with JavaScript truthiness, so the *type* is a [`Value`] — but the
     /// schema says `boolean`, because every other form is a config a reader
@@ -362,7 +454,10 @@ pub struct SegmentStyle {
     /// what `write::non_defaults` writes back when they do.
     #[cfg_attr(
         feature = "schema",
-        schemars(with = "Option<bool>", description = "Draw this segment's text bold. `null` clears a `bold` the defaults set.")
+        schemars(
+            with = "Option<bool>",
+            description = "Draw this segment's text bold. `null` clears a `bold` the defaults set."
+        )
     )]
     pub bold: Option<Value>,
 }
@@ -444,7 +539,10 @@ impl From<Value> for SegmentEntry {
 #[serde(default, rename_all = "camelCase")]
 pub struct SubagentConfig {
     #[cfg_attr(feature = "schema", schemars(range(min = 0, max = 1)))]
-    #[cfg_attr(feature = "schema", schemars(description = "Fraction of the terminal width allotted to the description before it is truncated."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "Fraction of the terminal width allotted to the description before it is truncated.")
+    )]
     #[serde(deserialize_with = "desc_budget_fraction")]
     pub desc_budget_fraction: f64,
     /// **Order is load-bearing**: statuses are tried in config order and the
@@ -456,7 +554,12 @@ pub struct SubagentConfig {
     /// and a bucket that is not an object has no `match` either, so it lands
     /// there too rather than costing the whole config.
     #[cfg_attr(feature = "schema", schemars(with = "BTreeMap<String, schema::StatusBucket>"))]
-    #[cfg_attr(feature = "schema", schemars(description = "Status buckets, tried in order. The first whose `match` regex hits the task status wins; an entry with an empty `match` is the fallback for unmatched statuses."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Status buckets, tried in order. The first whose `match` regex hits the task status wins; an entry with an empty `match` is the fallback for unmatched statuses."
+        )
+    )]
     #[serde(deserialize_with = "status_table")]
     pub statuses: Map<String, Value>,
     #[cfg_attr(feature = "schema", schemars(description = "Styling for each subagent row segment."))]
@@ -496,22 +599,42 @@ impl SubagentConfig {
 pub struct SubagentSegments {
     /// Only `fg` and `bold` are ever read: the head's background always comes
     /// from the matched status.
-    #[cfg_attr(feature = "schema", schemars(description = "Status + type glyph head (background comes from the matched status; bg here is ignored)."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(
+            description = "Status + type glyph head (background comes from the matched status; bg here is ignored)."
+        )
+    )]
     #[serde(deserialize_with = "style_block")]
     pub head: SegmentStyle,
-    #[cfg_attr(feature = "schema", schemars(description = "The subagent's name (rendered when the task has one)."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The subagent's name (rendered when the task has one).")
+    )]
     #[serde(deserialize_with = "style_block")]
     pub name: SegmentStyle,
-    #[cfg_attr(feature = "schema", schemars(description = "The task's model, with its reasoning effort in brackets after it."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The task's model, with its reasoning effort in brackets after it.")
+    )]
     #[serde(deserialize_with = "style_block")]
     pub model: SegmentStyle,
-    #[cfg_attr(feature = "schema", schemars(description = "The task description, truncated to `descBudgetFraction` of the terminal width."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The task description, truncated to `descBudgetFraction` of the terminal width.")
+    )]
     #[serde(deserialize_with = "style_block")]
     pub desc: SegmentStyle,
-    #[cfg_attr(feature = "schema", schemars(description = "The task's token count (rendered when the payload carries one, `0` included)."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "The task's token count (rendered when the payload carries one, `0` included).")
+    )]
     #[serde(deserialize_with = "style_block")]
     pub tokens: SegmentStyle,
-    #[cfg_attr(feature = "schema", schemars(description = "How long the task has been running, from its `startTime`."))]
+    #[cfg_attr(
+        feature = "schema",
+        schemars(description = "How long the task has been running, from its `startTime`.")
+    )]
     #[serde(deserialize_with = "style_block")]
     pub duration: SegmentStyle,
 }
@@ -721,7 +844,10 @@ fn glyph_table<'de, D: Deserializer<'de>>(d: D) -> Result<BTreeMap<String, Strin
     let Value::Object(entries) = Value::deserialize(d)? else {
         return Ok(BTreeMap::new());
     };
-    Ok(entries.into_iter().filter_map(|(key, v)| Some((key, v.as_str()?.to_string()))).collect())
+    Ok(entries
+        .into_iter()
+        .filter_map(|(key, v)| Some((key, v.as_str()?.to_string())))
+        .collect())
 }
 
 /// The `as_str` half of the old accessors, owned so it can be a `leaf` reader.
@@ -836,7 +962,10 @@ fn default_type_symbols() -> BTreeMap<String, String> {
 }
 
 fn pairs<const N: usize>(entries: [(&str, &str); N]) -> BTreeMap<String, String> {
-    entries.into_iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    entries
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect()
 }
 
 fn default_segments() -> BTreeMap<String, SegmentStyle> {
@@ -860,10 +989,13 @@ fn default_segments() -> BTreeMap<String, SegmentStyle> {
 }
 
 fn default_lines() -> Vec<Vec<SegmentEntry>> {
-    [["model", "context", "rl5h", "rl7d", "rl7dm", "spend"].as_slice(), ["project", "worktree", "branch", "cost"].as_slice()]
-        .into_iter()
-        .map(|row| row.iter().map(|id| SegmentEntry::Id((*id).to_string())).collect())
-        .collect()
+    [
+        ["model", "context", "rl5h", "rl7d", "rl7dm", "spend"].as_slice(),
+        ["project", "worktree", "branch", "cost"].as_slice(),
+    ]
+    .into_iter()
+    .map(|row| row.iter().map(|id| SegmentEntry::Id((*id).to_string())).collect())
+    .collect()
 }
 
 /// The shipped status buckets, **in the order they are tried**: the first
@@ -883,7 +1015,10 @@ fn default_statuses() -> Map<String, Value> {
     ]
     .into_iter()
     .map(|(name, pattern, symbol, bg)| {
-        (name.to_string(), serde_json::json!({ "match": pattern, "symbol": symbol, "bg": bg }))
+        (
+            name.to_string(),
+            serde_json::json!({ "match": pattern, "symbol": symbol, "bg": bg }),
+        )
     })
     .collect()
 }
@@ -930,8 +1065,19 @@ mod tests {
         let embedded: Config = serde_json::from_str(DEFAULTS_JSON).expect("the embedded defaults deserialize");
         let coded = Config::default();
         let order: Vec<&str> = coded.subagent.statuses.keys().map(String::as_str).collect();
-        assert_eq!(order, embedded.subagent.statuses.keys().map(String::as_str).collect::<Vec<_>>());
-        assert_eq!(coded.subagent.statuses["pending"]["match"], "", "`pending` is the empty-match fallback");
+        assert_eq!(
+            order,
+            embedded
+                .subagent
+                .statuses
+                .keys()
+                .map(String::as_str)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(
+            coded.subagent.statuses["pending"]["match"], "",
+            "`pending` is the empty-match fallback"
+        );
     }
 
     /// Criterion 3, and the reason [`Config::new`]'s fallback is safe: an
@@ -969,7 +1115,11 @@ mod tests {
         let c = cfg(json!({ "palette": "gruvbox", "projectName": "kept" }));
         assert!(c.palette.is_empty());
         assert_eq!(c.color(Some(&json!("blue"))), color::FALLBACK);
-        assert_eq!(c.project_name.as_deref(), Some("kept"), "the rest of the config survived");
+        assert_eq!(
+            c.project_name.as_deref(),
+            Some("kept"),
+            "the rest of the config survived"
+        );
     }
 
     #[test]
@@ -982,8 +1132,19 @@ mod tests {
         // differ by everything the user configured. `projectName` defaults to
         // `None`, so it is the one key whose presence proves the layer applied.
         let c = cfg(json!({ "$schema": "https://example.invalid/s.json", "nosuchkey": 1, "projectName": "kept" }));
-        assert_eq!(c.project_name.as_deref(), Some("kept"), "the layer around the unknown keys survived");
-        assert_eq!(Config { project_name: None, ..c }, Config::default(), "and nothing else moved");
+        assert_eq!(
+            c.project_name.as_deref(),
+            Some("kept"),
+            "the layer around the unknown keys survived"
+        );
+        assert_eq!(
+            Config {
+                project_name: None,
+                ..c
+            },
+            Config::default(),
+            "and nothing else moved"
+        );
     }
 
     // A mistyped scalar costs its own key and nothing else. Each of these
@@ -1025,7 +1186,10 @@ mod tests {
         // `powerline()` produced, and absence is the case that keeps the glyph.
         let c = cfg(json!({ "powerline": { "sep": 5 }, "projectName": "kept" }));
         assert_eq!(c.powerline.sep, "");
-        assert_eq!(c.powerline.cap, "\u{e0b6}", "an absent sibling is still the shipped glyph");
+        assert_eq!(
+            c.powerline.cap, "\u{e0b6}",
+            "an absent sibling is still the shipped glyph"
+        );
         assert_eq!(c.project_name.as_deref(), Some("kept"));
     }
 
@@ -1040,7 +1204,10 @@ mod tests {
     fn a_non_string_spend_show_costs_only_itself() {
         let c = cfg(json!({ "spend": { "show": 1, "refreshMinutes": 0 }, "projectName": "kept" }));
         assert_eq!(c.spend.show, "auto");
-        assert_eq!(c.spend.refresh_minutes, 0.0, "and a real zero beside it is still a real zero");
+        assert_eq!(
+            c.spend.refresh_minutes, 0.0,
+            "and a real zero beside it is still a real zero"
+        );
         assert_eq!(c.project_name.as_deref(), Some("kept"));
     }
 
@@ -1055,7 +1222,11 @@ mod tests {
     fn a_missing_symbol_renders_empty_not_undefined() {
         let c = cfg(json!({ "symbols": { "branch": "B" } }));
         assert_eq!(c.symbol("branch"), "B");
-        assert_eq!(c.symbol("absent"), "", "deviation: the JS rendered the text `undefined`");
+        assert_eq!(
+            c.symbol("absent"),
+            "",
+            "deviation: the JS rendered the text `undefined`"
+        );
     }
 
     #[test]
@@ -1076,7 +1247,10 @@ mod tests {
     fn an_enormous_gauge_width_is_capped() {
         // Uncapped this reaches `str::repeat` and aborts on allocation
         // failure, which `catch_unwind` cannot catch — a blank bar.
-        assert_eq!(cfg(json!({ "gauge": { "width": 1_000_000_000_000u64 } })).gauge.width, MAX_GAUGE_WIDTH);
+        assert_eq!(
+            cfg(json!({ "gauge": { "width": 1_000_000_000_000u64 } })).gauge.width,
+            MAX_GAUGE_WIDTH
+        );
     }
 
     #[test]
@@ -1093,7 +1267,10 @@ mod tests {
         // Absence is `#[serde(default)]`; an empty string is the
         // `deserialize_with`. Criterion 6 asks for both, separately.
         let missing = cfg(json!({ "gauge": { "width": 4 } }));
-        assert_eq!((missing.gauge.filled.as_str(), missing.gauge.empty.as_str()), ("\u{25b0}", "\u{25b1}"));
+        assert_eq!(
+            (missing.gauge.filled.as_str(), missing.gauge.empty.as_str()),
+            ("\u{25b0}", "\u{25b1}")
+        );
     }
 
     #[test]
@@ -1160,7 +1337,11 @@ mod tests {
     fn a_non_object_gauge_costs_only_the_gauge() {
         for bad in [json!(null), json!(5), json!("wide"), json!([3, "#", "-"])] {
             let c = cfg(json!({ "gauge": bad, "projectName": "kept" }));
-            assert_eq!(c.gauge, Gauge::default(), "as `get(\"gauge.width\")` -> None -> 10 made it");
+            assert_eq!(
+                c.gauge,
+                Gauge::default(),
+                "as `get(\"gauge.width\")` -> None -> 10 made it"
+            );
             assert_eq!(c.project_name.as_deref(), Some("kept"), "the layer around it survived");
         }
     }
@@ -1199,7 +1380,11 @@ mod tests {
         for id in ["model", "cost", "branch"] {
             assert!(!c.segments.contains_key(id), "{id} is unreadable and is dropped");
         }
-        assert_eq!(c.segments["spend"].bg, Some(json!("red")), "its readable neighbour survived");
+        assert_eq!(
+            c.segments["spend"].bg,
+            Some(json!("red")),
+            "its readable neighbour survived"
+        );
         assert_eq!(c.project_name.as_deref(), Some("kept"));
     }
 
@@ -1208,7 +1393,10 @@ mod tests {
         for bad in [json!(null), json!(5), json!([0.45])] {
             let c = cfg(json!({ "subagent": bad, "projectName": "kept" }));
             assert_eq!(c.subagent.desc_budget_fraction, 0.45, "{bad}");
-            assert!(c.subagent.statuses.is_empty(), "no bucket matches, as an absent table gave: {bad}");
+            assert!(
+                c.subagent.statuses.is_empty(),
+                "no bucket matches, as an absent table gave: {bad}"
+            );
             assert_eq!(c.subagent.segments, SubagentSegments::unstyled(), "{bad}");
             assert_eq!(c.project_name.as_deref(), Some("kept"));
         }
@@ -1232,9 +1420,17 @@ mod tests {
     #[test]
     fn a_bad_row_inside_a_good_subagent_segments_block_costs_only_that_row() {
         let c = cfg(json!({ "subagent": { "segments": { "head": null, "name": 5, "model": { "bg": "red" } } } }));
-        assert_eq!(c.subagent.segments.head, SegmentStyle::default(), "unreadable, so unstyled");
+        assert_eq!(
+            c.subagent.segments.head,
+            SegmentStyle::default(),
+            "unreadable, so unstyled"
+        );
         assert_eq!(c.subagent.segments.name, SegmentStyle::default(), "likewise");
-        assert_eq!(c.subagent.segments.model.bg, Some(json!("red")), "and its readable neighbour applied");
+        assert_eq!(
+            c.subagent.segments.model.bg,
+            Some(json!("red")),
+            "and its readable neighbour applied"
+        );
         assert_eq!(
             c.subagent.segments.duration.bg,
             Some(json!("purple")),

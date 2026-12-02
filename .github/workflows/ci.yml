@@ -23,15 +23,15 @@ name: CI
 # half a gate. Fixing that surfaced the larger absence.
 #
 # ---------------------------------------------------------------------------
-# WHY `code:all` AND NOT A LIST OF STEPS
+# WHY `code --all` AND NOT A LIST OF STEPS
 # ---------------------------------------------------------------------------
 #
-# `code:all` is what a maintainer runs before pushing. Naming the sub-tasks here
-# instead would let CI and the local command drift — a task added to `code:all`
+# `code --all` is what a maintainer runs before pushing. Naming the sub-tasks
+# here instead would let CI and the local command drift — a gate added to `code`
 # would silently not run in CI, which is the class of gap this file is closing.
 # One command, one definition, both places.
 #
-# The trade-off taken knowingly: `code:all` includes `code:sec`, and grype
+# The trade-off taken knowingly: `code` includes `code:sec`, and grype
 # downloads a vulnerability database at scan time. A grype-side outage
 # therefore fails CI on a commit that is fine. That is acceptable **here** and
 # deliberately not in `release.yml` — a red tick on a pull request costs a
@@ -56,7 +56,7 @@ on:
       # nothing else re-checks — the merge can break what both sides passed.
       - main
       - develop
-  pull_request:
+  pull_request: {}
   workflow_dispatch: {}
 
 # A force-push or a quick second commit should not leave two runs racing. The
@@ -88,14 +88,9 @@ jobs:
       # random. Install the declared set.
       - uses: jdx/mise-action@v4
 
-      # Cheap, and it guards the config that decides whether the lint below even
-      # has a linter — which is how the first release failed.
-      - name: Check the shared toolchain
-        run: mise run code:toolchain
-
       # **Belt and braces against a flake this repo has already been bitten by
-      # twice.** `code:toolchain` above checks what the *config declares*; this
-      # checks what is *installed*, and the two come apart.
+      # twice.** The mise config declares the `default` profile; this checks
+      # what is *installed*, and the two come apart.
       #
       # release.yml records the symptom at length: "three runs of the SAME
       # commit minutes apart produced clippy twice and not the third time,
@@ -112,7 +107,11 @@ jobs:
       - name: Ensure clippy is actually installed
         run: rustup component add clippy
 
-      # Format, lint, test, and the security scan — `code:sec` fails at medium
-      # and above, per `.config/grype.yaml`.
+      # Format, lint, and the security scan — `code:sec` fails at medium and
+      # above, per `.config/grype.yaml`. `code` runs no tests, unlike the old
+      # `code:all`, so the suite is its own step.
       - name: Check everything
-        run: mise run code:all
+        run: mise run code --all
+
+      - name: Test
+        run: mise run code:test

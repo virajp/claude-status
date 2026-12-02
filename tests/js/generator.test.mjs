@@ -55,9 +55,7 @@ function equal(name, actual, expected) {
   check(
     name,
     deepEqual(actual, expected),
-    `expected ${JSON.stringify(expected)}\n    got      ${
-      JSON.stringify(actual)
-    }`,
+    `expected ${JSON.stringify(expected)}\n    got      ${JSON.stringify(actual)}`,
   );
 }
 
@@ -175,7 +173,7 @@ equal("an untouched config emits only the pointer", emitted(config()), {
   const current = config();
   const statuses = current.subagent.statuses;
   current.subagent.statuses = Object.fromEntries(
-    Object.keys(statuses).reverse().map(key => [key, statuses[key]]),
+    Object.keys(statuses).reverse().map((key) => [key, statuses[key]]),
   );
   equal("reordering a map emits nothing", emitted(current), {
     [pointer.key]: schema.$id,
@@ -281,7 +279,7 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   };
 
   const form = describeForm(invented);
-  const found = form.fields.find(entry => entry.key === "inventedKey");
+  const found = form.fields.find((entry) => entry.key === "inventedKey");
   check("an invented key appears in the form", found !== undefined);
   equal("with the right widget", found.field.kind, "number");
   equal("carrying its bounds", [found.field.min, found.field.max], [2, 40]);
@@ -291,7 +289,7 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
     "A key that has never existed.",
   );
 
-  const block = form.fields.find(entry => entry.key === "inventedBlock");
+  const block = form.fields.find((entry) => entry.key === "inventedBlock");
   equal("an invented block becomes a group", block.field.kind, "object");
   equal(
     "with its child described",
@@ -303,8 +301,7 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   // or criterion 1 holds for names and fails for shapes.
   const odd = structuredClone(schema);
   odd.properties.oddShape = { description: "No `type` at all." };
-  const oddField =
-    describeForm(odd).fields.find(entry => entry.key === "oddShape").field;
+  const oddField = describeForm(odd).fields.find((entry) => entry.key === "oddShape").field;
   equal(
     "an unrecognised shape falls back to raw JSON rather than vanishing",
     oddField.kind,
@@ -316,7 +313,7 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   const form = describeForm(schema);
   check(
     "the pointer property is excluded from the form",
-    form.fields.every(entry => !entry.key.startsWith("$")),
+    form.fields.every((entry) => !entry.key.startsWith("$")),
   );
   check(
     "every other top-level property is in it",
@@ -327,14 +324,14 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   // a resting place — if this fires, a shape was added that deserves a widget.
   const raw = form
     .fields
-    .filter(entry => entry.field.kind === "unsupported")
-    .map(entry => entry.key);
+    .filter((entry) => entry.field.kind === "unsupported")
+    .map((entry) => entry.key);
   equal("no property of the committed schema falls back to raw JSON", raw, []);
 
   // Every field the form renders shows its description — criterion 7, checked
   // where the form actually reads it rather than where the schema stores it.
-  const bare = form.fields.filter(entry => entry.field.description === "").map(
-    entry => entry.key,
+  const bare = form.fields.filter((entry) => entry.field.description === "").map(
+    (entry) => entry.key,
   );
   equal("every top-level field carries prose", bare, []);
 }
@@ -356,7 +353,7 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   equal("a colour is a mode switcher", colour.kind, "choice");
   equal("with three branches", colour.branches.length, 3);
   check("recognised as a colour", colour.colour === true);
-  equal("whose labels name the forms", colour.branches.map(b => b.label), [
+  equal("whose labels name the forms", colour.branches.map((b) => b.label), [
     "name or hex",
     "RGB",
     "clear",
@@ -388,9 +385,9 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   // `bold` is `["boolean", "null"]`. A checkbox cannot say `null`, and `null`
   // is the only way to clear a `bold` the defaults set.
   const style = describeField({ $ref: "#/$defs/style" }, schema);
-  const bold = style.fields.find(entry => entry.key === "bold").field;
+  const bold = style.fields.find((entry) => entry.key === "bold").field;
   equal("bold is tri-state, not a checkbox", bold.kind, "states");
-  equal("with all three states", bold.states.map(state => state.value), [
+  equal("with all three states", bold.states.map((state) => state.value), [
     true,
     false,
     null,
@@ -420,14 +417,14 @@ check("deepEqual compares arrays by position", !deepEqual([1, 2], [2, 1]));
   equal("a layout is a list", lines.kind, "list");
   equal("of lists", lines.item.kind, "list");
   equal("of mode switchers", lines.item.item.kind, "choice");
-  equal("id or styled object", lines.item.item.branches.map(b => b.label), [
+  equal("id or styled object", lines.item.item.branches.map((b) => b.label), [
     "text",
     "object",
   ]);
 
   // `name` and `id` are ALIASES for the same thing, and both are in the schema.
   const styled = lines.item.item.branches[1].field;
-  const keys = styled.fields.map(entry => entry.key);
+  const keys = styled.fields.map((entry) => entry.key);
   check(
     "both aliases are offered",
     keys.includes("name") && keys.includes("id"),
@@ -447,9 +444,7 @@ if (flags.includes("--self-check")) {
 
 if (failures.length > 0) {
   console.error(
-    `${failures.length} of ${checks} checks failed:\n\n  ${
-      failures.join("\n  ")
-    }\n`,
+    `${failures.length} of ${checks} checks failed:\n\n  ${failures.join("\n  ")}\n`,
   );
   process.exit(1);
 }

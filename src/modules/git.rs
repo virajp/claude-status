@@ -179,7 +179,11 @@ fn probe(dir: &Path) -> Probe {
 /// symlinked worktree still reports what git wrote. Shared by [`probe`],
 /// [`identity_root`] and [`checkout_of`] so the three cannot drift.
 fn gitdir_pointer(dir: &Path, pointer: &str) -> Option<PathBuf> {
-    let target = pointer.trim().strip_prefix("gitdir:").map(str::trim).filter(|t| !t.is_empty())?;
+    let target = pointer
+        .trim()
+        .strip_prefix("gitdir:")
+        .map(str::trim)
+        .filter(|t| !t.is_empty())?;
     Some(normalise(&dir.join(target)))
 }
 
@@ -190,12 +194,18 @@ fn gitdir_pointer(dir: &Path, pointer: &str) -> Option<PathBuf> {
 /// cannot draw honestly is better omitted than drawn with U+FFFD.
 pub fn project(root: &Path) -> Option<Project> {
     let (identity, common) = identity_root(root);
-    let (kind, path) = origin_url(&common).map(|url| classify(&url)).unwrap_or((ProjectKind::Git, None));
+    let (kind, path) = origin_url(&common)
+        .map(|url| classify(&url))
+        .unwrap_or((ProjectKind::Git, None));
     let name = match (kind, path) {
         (ProjectKind::Github | ProjectKind::Gitlab, Some(path)) => path,
         _ => parent_base(&identity)?,
     };
-    Some(Project { kind, name, root: identity })
+    Some(Project {
+        kind,
+        name,
+        root: identity,
+    })
 }
 
 /// The identity root and the common git dir whose `config` names the remote.
@@ -231,7 +241,10 @@ fn identity_root(root: &Path) -> (PathBuf, PathBuf) {
     if dot_git.is_dir() {
         return own();
     }
-    let Some(git_dir) = std::fs::read_to_string(&dot_git).ok().and_then(|p| gitdir_pointer(root, &p)) else {
+    let Some(git_dir) = std::fs::read_to_string(&dot_git)
+        .ok()
+        .and_then(|p| gitdir_pointer(root, &p))
+    else {
         return own();
     };
 
@@ -263,7 +276,10 @@ fn checkout_of(store: &Path) -> Option<PathBuf> {
     let parent = store.parent()?;
     let inside = name == ".git"
         || (name.starts_with('.')
-            && std::fs::read_to_string(parent.join(".git")).ok().and_then(|p| gitdir_pointer(parent, &p)).as_deref()
+            && std::fs::read_to_string(parent.join(".git"))
+                .ok()
+                .and_then(|p| gitdir_pointer(parent, &p))
+                .as_deref()
                 == Some(store));
     inside.then(|| parent.to_path_buf())
 }
@@ -417,7 +433,10 @@ fn parse_head(content: &str) -> Option<String> {
     if head.is_empty() {
         return None;
     }
-    let symbolic = head.strip_prefix("ref:").map(str::trim_start).and_then(|r| r.strip_prefix("refs/heads/"));
+    let symbolic = head
+        .strip_prefix("ref:")
+        .map(str::trim_start)
+        .and_then(|r| r.strip_prefix("refs/heads/"));
     match symbolic {
         Some(branch) if !branch.is_empty() && !branch.contains('\n') => Some(branch.to_string()),
         _ => Some(head.chars().take(7).collect()),
@@ -651,7 +670,11 @@ mod tests {
         fs::write(inner.join(".git"), "this is not a gitdir pointer\n").unwrap();
 
         let (root, branch) = find_root_and_branch(&inner);
-        assert_eq!(root.as_deref(), Some(inner.as_path()), "the pointer file still marks a root");
+        assert_eq!(
+            root.as_deref(),
+            Some(inner.as_path()),
+            "the pointer file still marks a root"
+        );
         assert_eq!(branch, None);
     }
 
@@ -665,7 +688,11 @@ mod tests {
     #[test]
     fn markers_do_not_run_without_a_branch() {
         // Gated on the branch, not the root: this must not spawn git.
-        let mut facts = GitFacts { root: Some(PathBuf::from("/nonexistent")), branch: None, ..Default::default() };
+        let mut facts = GitFacts {
+            root: Some(PathBuf::from("/nonexistent")),
+            branch: None,
+            ..Default::default()
+        };
         resolve_markers(&mut facts);
         assert!(!facts.ahead);
         assert_eq!((facts.additions, facts.deletions), (0, 0));
@@ -698,9 +725,21 @@ mod tests {
 
         assert_eq!(sub("/Users/x/repo/.worktrees/main-bar").as_deref(), Some("main-bar"));
         assert_eq!(sub("/Users/x/repo/worktrees/feat/src").as_deref(), Some("feat/src"));
-        assert_eq!(sub("/a/WORKTREES/b").as_deref(), Some("b"), "matching is case-insensitive");
-        assert_eq!(sub("/a/worktree/b/worktrees/c").as_deref(), Some("c"), "the *last* match wins");
-        assert_eq!(sub("//a//worktrees//b//").as_deref(), Some("b"), "empty components are dropped");
+        assert_eq!(
+            sub("/a/WORKTREES/b").as_deref(),
+            Some("b"),
+            "matching is case-insensitive"
+        );
+        assert_eq!(
+            sub("/a/worktree/b/worktrees/c").as_deref(),
+            Some("c"),
+            "the *last* match wins"
+        );
+        assert_eq!(
+            sub("//a//worktrees//b//").as_deref(),
+            Some("b"),
+            "empty components are dropped"
+        );
     }
 
     #[test]
@@ -743,7 +782,11 @@ mod tests {
     fn numstat_needs_the_tab_before_the_path() {
         assert_eq!(parse_numstat(""), (0, 0));
         assert_eq!(parse_numstat("garbage\n\n4\t2\tok.rs\n"), (4, 2));
-        assert_eq!(parse_numstat("4\t2\n"), (0, 0), "a line with no path field is not a numstat line");
+        assert_eq!(
+            parse_numstat("4\t2\n"),
+            (0, 0),
+            "a line with no path field is not a numstat line"
+        );
         // A rename line carries the arrow in the path field, which is ignored.
         assert_eq!(parse_numstat("1\t2\told.rs => new.rs\n"), (1, 2));
     }
@@ -752,8 +795,16 @@ mod tests {
     fn normalise_resolves_dot_and_dotdot_lexically() {
         assert_eq!(normalise(Path::new("/a/b/../c/./d")), PathBuf::from("/a/c/d"));
         // Cross-checked against node's `path.join`/`path.normalize`.
-        assert_eq!(normalise(Path::new("/a/../../b")), PathBuf::from("/b"), "a climb above root is dropped");
-        assert_eq!(normalise(Path::new("a/../../b")), PathBuf::from("../b"), "but kept on a relative path");
+        assert_eq!(
+            normalise(Path::new("/a/../../b")),
+            PathBuf::from("/b"),
+            "a climb above root is dropped"
+        );
+        assert_eq!(
+            normalise(Path::new("a/../../b")),
+            PathBuf::from("../b"),
+            "but kept on a relative path"
+        );
     }
 
     #[test]
@@ -765,7 +816,11 @@ mod tests {
     /// Builds `<base>/.git/HEAD` plus a `.git/config` holding one remote.
     fn repo_with_remote(base: &Path, remote: &str, url: &str) {
         repo(base, "ref: refs/heads/main\n");
-        fs::write(base.join(".git").join("config"), format!("[remote \"{remote}\"]\n\turl = {url}\n\tfetch = +refs/heads/*:refs/remotes/{remote}/*\n")).unwrap();
+        fs::write(
+            base.join(".git").join("config"),
+            format!("[remote \"{remote}\"]\n\turl = {url}\n\tfetch = +refs/heads/*:refs/remotes/{remote}/*\n"),
+        )
+        .unwrap();
     }
 
     /// Writes `<checkout>/.git` as a `gitdir:` pointer to `target`.
@@ -782,7 +837,14 @@ mod tests {
         repo(&root, "ref: refs/heads/main\n");
 
         let p = project(&root).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Git, name: "acme/widget".into(), root: root.clone() });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Git,
+                name: "acme/widget".into(),
+                root: root.clone()
+            }
+        );
     }
 
     #[test]
@@ -846,7 +908,14 @@ mod tests {
         pointer(&wt, &wt_gitdir.display().to_string());
 
         let p = project(&wt).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Github, name: "acme/widget".into(), root: main });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Github,
+                name: "acme/widget".into(),
+                root: main
+            }
+        );
         // The checkout itself is unchanged: root and branch are the worktree's.
         let (root, branch) = find_root_and_branch(&wt);
         assert_eq!(root.as_deref(), Some(wt.as_path()));
@@ -880,14 +949,25 @@ mod tests {
         fs::create_dir_all(bare.join("worktrees").join("main")).unwrap();
         fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
         fs::write(bare.join("config"), "[core]\n\tbare = true\n").unwrap();
-        fs::write(bare.join("worktrees").join("main").join("HEAD"), "ref: refs/heads/main\n").unwrap();
+        fs::write(
+            bare.join("worktrees").join("main").join("HEAD"),
+            "ref: refs/heads/main\n",
+        )
+        .unwrap();
         fs::write(bare.join("worktrees").join("main").join("commondir"), "../..\n").unwrap();
         fs::write(widget.join(".git"), "gitdir: ./.bare\n").unwrap();
         let main = widget.join("main");
         pointer(&main, "../.bare/worktrees/main");
 
         let p = project(&main).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Git, name: "proj/widget".into(), root: widget });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Git,
+                name: "proj/widget".into(),
+                root: widget
+            }
+        );
     }
 
     #[test]
@@ -901,14 +981,25 @@ mod tests {
         let lib_gitdir = bare.join("worktrees").join("main").join("modules").join("lib");
         fs::create_dir_all(&lib_gitdir).unwrap();
         fs::write(bare.join("HEAD"), "ref: refs/heads/main\n").unwrap();
-        fs::write(bare.join("config"), "[remote \"origin\"]\n\turl = https://codeberg.org/proj/widget.git\n").unwrap();
+        fs::write(
+            bare.join("config"),
+            "[remote \"origin\"]\n\turl = https://codeberg.org/proj/widget.git\n",
+        )
+        .unwrap();
         fs::write(lib_gitdir.join("HEAD"), "ref: refs/heads/lib\n").unwrap();
         fs::write(widget.join(".git"), "gitdir: ./.bare\n").unwrap();
         let lib = widget.join("main").join("lib");
         pointer(&lib, "../../.bare/worktrees/main/modules/lib");
 
         let p = project(&lib).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Remote, name: "proj/widget".into(), root: widget });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Remote,
+                name: "proj/widget".into(),
+                root: widget
+            }
+        );
     }
 
     #[test]
@@ -928,7 +1019,14 @@ mod tests {
         pointer(&x, &cfg.join("worktrees").join("x").display().to_string());
 
         let p = project(&x).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Git, name: "user/.cfg".into(), root: cfg });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Git,
+                name: "user/.cfg".into(),
+                root: cfg
+            }
+        );
     }
 
     #[test]
@@ -939,7 +1037,11 @@ mod tests {
         let dir = tempfile::TempDir::new().unwrap();
         let foo = dir.path().join(".emacs.d").join("modules").join("foo");
         repo_with_remote(&foo, "origin", "git@github.com:me/foo.git");
-        let expected = Project { kind: ProjectKind::Github, name: "me/foo".into(), root: foo.clone() };
+        let expected = Project {
+            kind: ProjectKind::Github,
+            name: "me/foo".into(),
+            root: foo.clone(),
+        };
 
         let lib_gitdir = foo.join(".git").join("modules").join("lib");
         fs::create_dir_all(&lib_gitdir).unwrap();
@@ -968,14 +1070,25 @@ mod tests {
         fs::create_dir_all(wt_gitdir.join("modules").join("lib")).unwrap();
         fs::write(wt_gitdir.join("HEAD"), "ref: refs/heads/feature\n").unwrap();
         fs::write(wt_gitdir.join("commondir"), "../..\n").unwrap();
-        fs::write(wt_gitdir.join("modules").join("lib").join("HEAD"), "ref: refs/heads/lib\n").unwrap();
+        fs::write(
+            wt_gitdir.join("modules").join("lib").join("HEAD"),
+            "ref: refs/heads/lib\n",
+        )
+        .unwrap();
         let wt = dir.path().join("wt");
         pointer(&wt, &wt_gitdir.display().to_string());
         let lib = wt.join("lib");
         pointer(&lib, &wt_gitdir.join("modules").join("lib").display().to_string());
 
         let p = project(&lib).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Github, name: "acme/super".into(), root: sup });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Github,
+                name: "acme/super".into(),
+                root: sup
+            }
+        );
     }
 
     #[test]
@@ -989,14 +1102,30 @@ mod tests {
         let lib_gitdir = sup.join(".git").join("modules").join("lib");
         fs::create_dir_all(lib_gitdir.join("worktrees").join("wt")).unwrap();
         fs::write(lib_gitdir.join("HEAD"), "ref: refs/heads/lib\n").unwrap();
-        fs::write(lib_gitdir.join("config"), "[remote \"origin\"]\n\turl = git@github.com:vendor/lib.git\n").unwrap();
-        fs::write(lib_gitdir.join("worktrees").join("wt").join("HEAD"), "ref: refs/heads/wt\n").unwrap();
+        fs::write(
+            lib_gitdir.join("config"),
+            "[remote \"origin\"]\n\turl = git@github.com:vendor/lib.git\n",
+        )
+        .unwrap();
+        fs::write(
+            lib_gitdir.join("worktrees").join("wt").join("HEAD"),
+            "ref: refs/heads/wt\n",
+        )
+        .unwrap();
         fs::write(lib_gitdir.join("worktrees").join("wt").join("commondir"), "../..\n").unwrap();
         let wt = dir.path().join("lib-wt");
         pointer(&wt, &lib_gitdir.join("worktrees").join("wt").display().to_string());
 
         let p = project(&wt).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Github, name: "acme/super".into(), root: sup }, "the superproject's origin, not the submodule's");
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Github,
+                name: "acme/super".into(),
+                root: sup
+            },
+            "the superproject's origin, not the submodule's"
+        );
     }
 
     #[test]
@@ -1007,15 +1136,39 @@ mod tests {
             assert_eq!(origin_url(dir.path()).as_deref(), expected, "config {config:?}");
         };
 
-        check("[Remote \"origin\"]\n\tURL = git@github.com:acme/widget.git\n", Some("git@github.com:acme/widget.git"));
-        check("[remote \"origin\"]\n\turl = \"https://github.com/acme/widget.git\"\n", Some("https://github.com/acme/widget.git"));
-        check("[remote \"origin\"]\n\turl = git@github.com:acme/widget.git # mirror\n", Some("git@github.com:acme/widget.git"));
-        check("[remote \"origin\"]\n\turl = git@github.com:acme/widget.git ; mirror\n", Some("git@github.com:acme/widget.git"));
-        check("[remote \"origin\"]\n\turl = git@github.com:acme/widget#1.git\n", Some("git@github.com:acme/widget"));
-        check("[remote \"origin\"]\n\turl = \"git@github.com:acme/widget#1.git\"\n", Some("git@github.com:acme/widget#1.git"));
-        check("[remote \"origin\"] ; the remote\n\turl = git@github.com:acme/widget.git\n", Some("git@github.com:acme/widget.git"));
+        check(
+            "[Remote \"origin\"]\n\tURL = git@github.com:acme/widget.git\n",
+            Some("git@github.com:acme/widget.git"),
+        );
+        check(
+            "[remote \"origin\"]\n\turl = \"https://github.com/acme/widget.git\"\n",
+            Some("https://github.com/acme/widget.git"),
+        );
+        check(
+            "[remote \"origin\"]\n\turl = git@github.com:acme/widget.git # mirror\n",
+            Some("git@github.com:acme/widget.git"),
+        );
+        check(
+            "[remote \"origin\"]\n\turl = git@github.com:acme/widget.git ; mirror\n",
+            Some("git@github.com:acme/widget.git"),
+        );
+        check(
+            "[remote \"origin\"]\n\turl = git@github.com:acme/widget#1.git\n",
+            Some("git@github.com:acme/widget"),
+        );
+        check(
+            "[remote \"origin\"]\n\turl = \"git@github.com:acme/widget#1.git\"\n",
+            Some("git@github.com:acme/widget#1.git"),
+        );
+        check(
+            "[remote \"origin\"] ; the remote\n\turl = git@github.com:acme/widget.git\n",
+            Some("git@github.com:acme/widget.git"),
+        );
         check("[remote \"Origin\"]\n\turl = git@github.com:acme/widget.git\n", None);
-        check("[remote \"origin\"]\n\tpushurl = x\n\turl = first\n\turl = second\n", Some("first"));
+        check(
+            "[remote \"origin\"]\n\tpushurl = x\n\turl = first\n\turl = second\n",
+            Some("first"),
+        );
     }
 
     #[test]
@@ -1026,12 +1179,24 @@ mod tests {
         let lib_gitdir = sup.join(".git").join("modules").join("lib");
         fs::create_dir_all(&lib_gitdir).unwrap();
         fs::write(lib_gitdir.join("HEAD"), "ref: refs/heads/lib\n").unwrap();
-        fs::write(lib_gitdir.join("config"), "[remote \"origin\"]\n\turl = git@github.com:vendor/lib.git\n").unwrap();
+        fs::write(
+            lib_gitdir.join("config"),
+            "[remote \"origin\"]\n\turl = git@github.com:vendor/lib.git\n",
+        )
+        .unwrap();
         let lib = sup.join("lib");
         pointer(&lib, "../.git/modules/lib");
 
         let p = project(&lib).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Github, name: "acme/super".into(), root: sup }, "the superproject's origin, not the submodule's");
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Github,
+                name: "acme/super".into(),
+                root: sup
+            },
+            "the superproject's origin, not the submodule's"
+        );
         let (root, branch) = find_root_and_branch(&lib);
         assert_eq!(root.as_deref(), Some(lib.as_path()));
         assert_eq!(branch.as_deref(), Some("lib"));
@@ -1049,7 +1214,14 @@ mod tests {
         pointer(&b, "../../.git/modules/a/modules/b");
 
         let p = project(&b).unwrap();
-        assert_eq!(p, Project { kind: ProjectKind::Github, name: "acme/outer".into(), root: sup });
+        assert_eq!(
+            p,
+            Project {
+                kind: ProjectKind::Github,
+                name: "acme/outer".into(),
+                root: sup
+            }
+        );
     }
 
     #[test]
@@ -1075,7 +1247,11 @@ mod tests {
             repo_with_remote(&root, "origin", url);
 
             let p = project(&root).unwrap();
-            assert_eq!((p.kind, p.name.as_str()), (ProjectKind::Remote, "mirrors/thing"), "url {url}");
+            assert_eq!(
+                (p.kind, p.name.as_str()),
+                (ProjectKind::Remote, "mirrors/thing"),
+                "url {url}"
+            );
         }
     }
 
@@ -1087,9 +1263,18 @@ mod tests {
             ("git@github.com:acme/widget.git", (Github, path("acme/widget"))),
             ("github.com:acme/widget", (Github, path("acme/widget"))),
             ("ssh://git@github.com/acme/widget.git", (Github, path("acme/widget"))),
-            ("ssh://git@gitlab.example.com:2222/team/repo", (Gitlab, path("team/repo"))),
-            ("https://gitlab.com/group/sub/repo.git", (Gitlab, path("group/sub/repo"))),
-            ("http://user@GitHub.com:8080/acme/widget/", (Github, path("acme/widget"))),
+            (
+                "ssh://git@gitlab.example.com:2222/team/repo",
+                (Gitlab, path("team/repo")),
+            ),
+            (
+                "https://gitlab.com/group/sub/repo.git",
+                (Gitlab, path("group/sub/repo")),
+            ),
+            (
+                "http://user@GitHub.com:8080/acme/widget/",
+                (Github, path("acme/widget")),
+            ),
             ("git://codeberg.org/someone/thing.git", (Remote, path("someone/thing"))),
             ("https://codeberg.org/someone/thing", (Remote, path("someone/thing"))),
             ("file:///srv/git/thing.git", (Remote, None)),

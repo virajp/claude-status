@@ -92,7 +92,10 @@ fn parse(value: &Value, source: Source) -> Option<Credentials> {
 
     Some(Credentials {
         token: token.to_string(),
-        plan: oauth.get("subscriptionType").and_then(Value::as_str).map(str::to_string),
+        plan: oauth
+            .get("subscriptionType")
+            .and_then(Value::as_str)
+            .map(str::to_string),
         source,
     })
 }
@@ -121,8 +124,17 @@ mod tests {
     fn a_document_without_a_token_does_not_qualify() {
         // So the caller falls through to the next source rather than trying to
         // authenticate with nothing.
-        assert_eq!(parse(&json!({ "claudeAiOauth": { "subscriptionType": "team" } }), Source::File), None);
-        assert_eq!(parse(&json!({ "claudeAiOauth": { "accessToken": "" } }), Source::File), None);
+        assert_eq!(
+            parse(
+                &json!({ "claudeAiOauth": { "subscriptionType": "team" } }),
+                Source::File
+            ),
+            None
+        );
+        assert_eq!(
+            parse(&json!({ "claudeAiOauth": { "accessToken": "" } }), Source::File),
+            None
+        );
         assert_eq!(parse(&json!({}), Source::File), None);
         assert_eq!(parse(&json!(null), Source::File), None);
     }
@@ -135,9 +147,16 @@ mod tests {
 
     #[test]
     fn debug_never_renders_the_token() {
-        let creds = parse(&json!({ "claudeAiOauth": { "accessToken": "sk-verysecret" } }), Source::File).unwrap();
+        let creds = parse(
+            &json!({ "claudeAiOauth": { "accessToken": "sk-verysecret" } }),
+            Source::File,
+        )
+        .unwrap();
         let rendered = format!("{creds:?}");
-        assert!(!rendered.contains("sk-verysecret"), "the token leaked into Debug: {rendered}");
+        assert!(
+            !rendered.contains("sk-verysecret"),
+            "the token leaked into Debug: {rendered}"
+        );
         assert!(rendered.contains("<redacted>"));
     }
 
@@ -148,6 +167,10 @@ mod tests {
         if !cfg!(target_os = "macos") {
             assert_eq!(from_keychain(), None);
         }
-        assert_eq!(keychain_timeout(), Duration::from_millis(5_000), "not the 250ms git budget");
+        assert_eq!(
+            keychain_timeout(),
+            Duration::from_millis(5_000),
+            "not the 250ms git budget"
+        );
     }
 }

@@ -1,0 +1,51 @@
+# The values of bootstrap for this repository. See docs/sync/index.md of bootstrap.
+
+format = 3
+
+# The bootstrap commit of the last sync. The sync writes it.
+bootstrap_commit = "a2f18f9b301f7d4e4c8be8f8e33ff6494d272bf9"
+core_branches = [ "main", "develop" ]
+default_branch = "develop"
+environments = [ "dev", "ci" ]
+repo_name = "claude-status"
+repo_url = "https://github.com/virajp/claude-status"
+
+[branches.develop]
+landing = "direct-merge"
+merge_never = [ "main" ]
+
+[branches.main]
+landing = "direct-merge"
+merge_from = [ "develop" ]
+
+[commits]
+scopes = [
+  "cli",
+  "config",
+  "render",
+  "subagent",
+  "spend",
+  "git",
+  "usage",
+  "caps",
+  "installer",
+  "plans",
+  "site",
+  "spec",
+  "decisions",
+]
+
+[projects.claude-status]
+folder = "."
+
+[projects.site]
+folder = "site"
+
+[release.claude-status.prod]
+preflight = [ "release:preflight" ]
+task = "release:binary"
+type = "task"
+
+[release.site.prod]
+task = "release:site"
+type = "task"

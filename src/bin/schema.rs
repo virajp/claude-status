@@ -17,7 +17,9 @@ use std::process::ExitCode;
 /// `CARGO_MANIFEST_DIR` and not the current directory: `mise run` sets its own
 /// cwd and a developer may run this from anywhere in the tree.
 fn schema_path() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("schemas").join("claude-status.schema.json")
+    PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("schemas")
+        .join("claude-status.schema.json")
 }
 
 fn main() -> ExitCode {

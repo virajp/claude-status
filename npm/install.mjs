@@ -207,18 +207,11 @@ export function parseArgs(argv) {
   if (unknown.length > 0) {
     // Named back, every one of them. A user who typed `--instal` needs to be
     // shown `--instal`, not told that something somewhere was wrong.
-    parsed.error = `unrecognised ${
-      unknown.length > 1 ? "arguments" : "argument"
-    }: ${unknown.join(" ")}`;
-  }
-  else if (sawConfigure && sawNoConfigure) {
-    parsed.error =
-      "--configure and --no-configure contradict each other — pass one";
-  }
-  else if (modes.length > 1) {
-    parsed.error = `${
-      modes.map(mode => `--${mode}`).join(" and ")
-    } cannot both be what you meant`;
+    parsed.error = `unrecognised ${unknown.length > 1 ? "arguments" : "argument"}: ${unknown.join(" ")}`;
+  } else if (sawConfigure && sawNoConfigure) {
+    parsed.error = "--configure and --no-configure contradict each other — pass one";
+  } else if (modes.length > 1) {
+    parsed.error = `${modes.map((mode) => `--${mode}`).join(" and ")} cannot both be what you meant`;
   }
   return parsed;
 }
@@ -341,7 +334,7 @@ export function unwireSettings(settings) {
         kept.push(group);
         continue;
       }
-      const survivors = entries.filter(entry => !isOurEntry(entry));
+      const survivors = entries.filter((entry) => !isOurEntry(entry));
       if (survivors.length === entries.length) {
         kept.push(group);
         continue;
@@ -360,8 +353,7 @@ export function unwireSettings(settings) {
       removed.push(HOOK_KEY);
       if (kept.length === 0) {
         delete hooks[POST_TOOL_USE];
-      }
-      else {
+      } else {
         hooks[POST_TOOL_USE] = kept;
       }
       if (Object.keys(hooks).length === 0) {
@@ -456,8 +448,8 @@ export function isRunnerShim(resolvedPath) {
 export function installCandidates(whichOutput) {
   return (whichOutput ?? "")
     .split("\n")
-    .map(line => line.trim())
-    .filter(line => line !== "" && !isRunnerShim(line));
+    .map((line) => line.trim())
+    .filter((line) => line !== "" && !isRunnerShim(line));
 }
 
 /**
@@ -474,8 +466,7 @@ function locate() {
     let resolved;
     try {
       resolved = realpathSync(hit);
-    }
-    catch {
+    } catch {
       resolved = hit;
     }
     if (!isRunnerShim(resolved)) {
@@ -486,7 +477,7 @@ function locate() {
 }
 
 function pathEntries() {
-  return (process.env.PATH ?? "").split(":").filter(entry => entry !== "");
+  return (process.env.PATH ?? "").split(":").filter((entry) => entry !== "");
 }
 
 /**
@@ -504,8 +495,7 @@ function isUsable(dir) {
     }
     accessSync(dir, fsConstants.W_OK | fsConstants.X_OK);
     return true;
-  }
-  catch {
+  } catch {
     return false;
   }
 }
@@ -530,8 +520,7 @@ function receiptPath(home) {
 function readReceipt(home) {
   try {
     return JSON.parse(readFileSync(receiptPath(home), "utf8"));
-  }
-  catch {
+  } catch {
     return null;
   }
 }
@@ -559,8 +548,7 @@ function placedByUs(receipt, path) {
 function resolve(path) {
   try {
     return realpathSync(path);
-  }
-  catch {
+  } catch {
     return path;
   }
 }
@@ -672,8 +660,7 @@ async function install({ configure, force }) {
     let digest;
     try {
       digest = await download(url, tarball);
-    }
-    catch (error) {
+    } catch (error) {
       say(`claude-status: could not download ${url} — ${error.message}`);
       say(
         "  a proxy will not help: Node's fetch ignores HTTPS_PROXY. Use the tap.",
@@ -719,8 +706,7 @@ async function install({ configure, force }) {
     const staged = join(staging, COMMAND);
     chmodSync(staged, 0o755);
     renameSync(staged, dest);
-  }
-  finally {
+  } finally {
     rmSync(staging, { recursive: true, force: true });
   }
 
@@ -731,9 +717,7 @@ async function install({ configure, force }) {
   const reported = run(dest, ["--version"]);
   if (reported !== INSTALLS) {
     say(
-      `claude-status: ${dest} reports ${
-        reported ?? "nothing"
-      }, but this package installs ${INSTALLS}`,
+      `claude-status: ${dest} reports ${reported ?? "nothing"}, but this package installs ${INSTALLS}`,
     );
     say(
       "  it is left where it was placed — this cannot tell which of the two is wrong",
@@ -815,8 +799,7 @@ function uninstall({ force }) {
 
   if (existing === null) {
     say("no claude-status on PATH — unwiring settings.json anyway");
-  }
-  else {
+  } else {
     const channel = classifyExisting({
       resolvedPath: existing,
       miseWhich: run("mise", ["which", COMMAND]),
@@ -847,8 +830,7 @@ function uninstall({ force }) {
   }
   try {
     unlinkSync(receiptPath(home));
-  }
-  catch {
+  } catch {
     // Never written, or already gone. Either way there is nothing to say.
   }
   // Deliberately untouched: ~/.config/claude-status/config.json is the user's
@@ -869,8 +851,7 @@ function unwireFile(path) {
   let raw;
   try {
     raw = readFileSync(path, "utf8");
-  }
-  catch {
+  } catch {
     say("no ~/.claude/settings.json — nothing to unwire");
     return true;
   }
@@ -878,8 +859,7 @@ function unwireFile(path) {
   let settings;
   try {
     settings = JSON.parse(raw);
-  }
-  catch (error) {
+  } catch (error) {
     say(`claude-status: could not read ${path} — ${error.message}`);
     say(
       "  changing nothing. It is your file, and an unreadable one is not ours to rewrite.",
@@ -978,8 +958,7 @@ function isEntryPoint() {
   }
   try {
     return realpathSync(entry) === realpathSync(fileURLToPath(import.meta.url));
-  }
-  catch {
+  } catch {
     return false;
   }
 }
@@ -988,10 +967,10 @@ if (isEntryPoint()) {
   // `.then`, not top-level await: this file is a bin, and `process.exitCode`
   // rather than `process.exit` so stderr is flushed before the process leaves.
   main(process.argv.slice(2)).then(
-    code => {
+    (code) => {
       process.exitCode = code;
     },
-    error => {
+    (error) => {
       say(`claude-status: ${error?.stack ?? error}`);
       process.exitCode = 1;
     },

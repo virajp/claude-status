@@ -86,7 +86,9 @@ one glyph that survived transport).
 - `cargo test --features schema` green — `defaults_integrity`, `schema`,
   `config::` all pass; `the_embedded_defaults_deserialize_to_the_default_config`
   (`mod.rs:903`) proves the asset and `default_symbols()` agree.
-- `python3 -c "import json;s=json.load(open('assets/claude-status.defaults.json'))['symbols'];print(sorted(k for k in s if k.startswith('project')), 'project' in s, 'repo' in s)"`
+- `python3 -c "import
+  json;s=json.load(open('assets/claude-status.defaults.json'))['symbols'];print(sorted(k
+  for k in s if k.startswith('project')), 'project' in s, 'repo' in s)"`
   prints the four keys, `False False`.
 - `grep -c 'symbols.project"' assets/claude-status.defaults.json` → 0.
 - `mise run code:all` green.

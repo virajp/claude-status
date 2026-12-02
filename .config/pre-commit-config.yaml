@@ -1,8 +1,9 @@
+# Shared with bootstrap: repo/tools/pre-commit/files/.config/pre-commit-config.yaml.merge.toml.
+# A change in this file stays. A removed bootstrap item comes back at the next
+# sync, unless .config/bootstrap/tools.toml has an override for it.
 default_install_hook_types:
   - pre-commit
   - commit-msg
-  - post-commit
-
 # Generated output that no hook may rewrite.
 #
 # graphify-out/ holds generated output. Two files under it are tracked so the
@@ -14,56 +15,8 @@ default_install_hook_types:
 # codepoints, and no trailing newline, because the renderer emits none. A hook
 # that appends one makes every golden fail. Regenerate with
 # `UPDATE_GOLDEN=1 cargo test --test golden`.
-exclude: ^(graphify-out/|tests/golden/)
-
+exclude: (^|/)\.config/mise/locks/|^tests/golden/
 repos:
-  - repo: local
-    hooks:
-      - id: graphify-refresh
-        name: Refresh the knowledge graph
-        description: Rebuilds graphify-out/ in the background after each commit,
-          through the code:graph task, so nothing pins an interpreter path.
-        entry: mise x -- mise run code:graph
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ post-commit ]
-
-  - repo: local
-    hooks:
-      - id: mise-toolchain
-        name: Shared mise tools live in one file
-        description: Fails if an environment config redeclares a tool the base
-          config owns — the silent override that made CI lint without a linter.
-        entry: mise x -- mise run code:toolchain
-        language: system
-        pass_filenames: false
-        files: ^\.config/mise(\.(dev|ci))?\.toml$
-        stages: [ pre-commit ]
-
-      - id: branch
-        name: Work happens on develop
-        description: Refuses a commit on `main`, which is the release branch.
-          The CI half of this gate cannot fire until a tag is pushed, by which
-          point the commit is already on `main`. Merges are unaffected — git
-          runs `pre-merge-commit` for those, and a conflicted merge concluded
-          with `git commit` is let through on `MERGE_HEAD`.
-        entry: mise x -- mise run code:branch
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ pre-commit ]
-
-      - id: git-config
-        name: Forbidden Local git-config
-        description: Prevents local .git/config from overriding global user and
-          signing settings.
-        entry: mise x -- mise run code:git-config --fix
-        language: system
-        pass_filenames: false
-        always_run: true
-        stages: [ pre-commit ]
-
   - repo: https://github.com/pre-commit/pre-commit-hooks
     rev: v6.0.0
     hooks:
@@ -93,7 +46,6 @@ repos:
       - id: destroyed-symlinks
         name: Check for destroyed symlinks
         stages: [ pre-commit ]
-
   - repo: local
     hooks:
       - id: schema-drift
@@ -108,61 +60,115 @@ repos:
         pass_filenames: false
         always_run: true
         stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: actionlint
-        name: Lint GitHub workflows
-        description: The release workflow only runs on a tag, so a mistake in it
-          is normally found by cutting a release. This reads it statically, and
-          shells out to shellcheck for every `run:` block. Suppressions live in
-          .github/actionlint.yaml, which is also what `code:lint` reads, so the
-          hook and the CI gate cannot disagree.
-        entry: mise x -- actionlint
+  - hooks:
+      - args:
+          - --maxkb=1024
+        id: check-added-large-files
+        name: Check for added large files (>1MB)
+      - id: check-case-conflict
+        name: Check for case-conflicting filenames
+      - id: check-illegal-windows-names
+        name: Check for filenames Windows cannot check out
+      - id: check-executables-have-shebangs
+        name: Check that executables have shebangs
+      - id: check-shebang-scripts-are-executable
+        name: Check that scripts with shebangs are executable
+      - id: check-merge-conflict
+        name: Check for merge conflict markers
+      - id: check-symlinks
+        name: Check for broken symlinks
+      - id: destroyed-symlinks
+        name: Check for destroyed symlinks
+      - exclude: (^|/)tsconfig[^/]*\.json$|(^|/)\.vscode/
+        id: check-json
+        name: Check JSON syntax
+      - exclude: \.merge\.toml$
+        id: check-toml
+        name: Check TOML syntax
+      - args:
+          - --allow-multiple-documents
+        id: check-yaml
+        name: Check YAML syntax
+      - id: detect-private-key
+        name: Check for committed private keys
+      - id: end-of-file-fixer
+        name: Ensure files end with a newline
+      - id: trailing-whitespace
+        name: Remove trailing whitespace
+      - args:
+          - --fix=lf
+        id: mixed-line-ending
+        name: Normalise line endings to LF
+    repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+  - hooks:
+      - always_run: true
+        description: The secret scan, over what is staged rather than over the
+          tree.
+        entry: mise x -- mise run code:sec --staged
+        id: sec
         language: system
+        name: Secrets (mise run code:sec --staged)
         pass_filenames: false
-        files: ^\.github/workflows/.*\.ya?ml$
-        stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: shellcheck
-        name: Lint the task library
-        description: Every mise task is a bash file, and they are the least
-          reviewed code here. `-x` follows the sourced `_scripts/` libraries so
-          they are analysed as the callers actually see them. Scoped by path
-          rather than run always, because `code:lint` already covers the whole
-          set on CI and this only needs to catch the file being committed.
-        entry: mise x -- shellcheck -x
+    repo: local
+  - hooks:
+      - description: The repo's formatters, run over the files being committed.
+        entry: mise x -- mise run code:format --fix
+        id: format
         language: system
-        files: ^\.config/mise/tasks/
-        exclude: \.md$
-        stages: [ pre-commit ]
-
-  - repo: local
-    hooks:
-      - id: formatter
-        name: Formatter
-        entry: |
-          mise x -- dprint fmt \
-            --config dprint.json \
-            --allow-no-files \
-            --log-level warn
+        name: Format (mise run code:format)
+        pass_filenames: true
+        require_serial: true
+    repo: local
+  - hooks:
+      - always_run: true
+        description: Prevents a local .git/config from overriding global user
+          and signing settings.
+        entry: mise x -- mise run code:git-config --fix
+        id: git-config
         language: system
-        stages: [ pre-commit ]
-
-  - repo: https://github.com/gitleaks/gitleaks
-    rev: v8.30.0
-    hooks:
-      - id: gitleaks
-        name: Check for secrets
-        args: [ --config, .config/gitleaks.toml ]
-        stages: [ pre-commit ]
-
-  - repo: https://github.com/qoomon/git-conventional-commits
-    rev: v2.9.0
-    hooks:
-      - id: conventional-commits
+        name: Forbidden local git-config
+        pass_filenames: false
+    repo: local
+  - hooks:
+      - args:
+          - --branch
+          - main
+          - --branch
+          - develop
+        description: These branches take merges only. git runs pre-merge-commit
+          for a merge, so merges are not affected.
+        id: no-commit-to-branch
+        name: Refuse a direct commit to a protected branch
+    repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+  - hooks:
+      - args:
+          - --config
+          - .config/git-conventional-commits.yaml
+        id: conventional-commits
         name: Conventional Commits
-        args: [ "--config", ".config/git-conventional-commits.yaml" ]
-        stages: [ commit-msg ]
+        stages:
+          - commit-msg
+    repo: https://github.com/qoomon/git-conventional-commits
+    rev: v2.9.0
+  - hooks:
+      - description: The repo's linters, run over the files being committed.
+        entry: mise x -- mise run code:lint --fix
+        id: lint
+        language: system
+        name: Lint (mise run code:lint)
+        pass_filenames: true
+        require_serial: true
+    repo: local
+  - hooks:
+      - entry: mise x -- actionlint
+        files: ^\.github/workflows/.*\.ya?ml$
+        id: actionlint
+        language: system
+        name: Lint GitHub Actions workflows (actionlint)
+        pass_filenames: true
+    repo: local
+minimum_pre_commit_version: 3.2.0
+default_stages:
+  - pre-commit

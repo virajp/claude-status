@@ -34,7 +34,7 @@ class ClaudeStatus < Formula
   # a version-bearing url is a hard `brew audit` failure. mise's own formula
   # shim cannot scan it — it reads the basename only — which is why the tap
   # also carries `api/formula/claude-status.json`, rendered by
-  # `render_formula_api` in `_scripts/_rust`; mise reads that first.
+  # `render_formula_api` in `_scripts/local.py`; mise reads that first.
 
   # `ArchRequirement` is `fatal true`, so an Intel Mac is refused with "The
   # arm64 architecture is required for this software." rather than installing

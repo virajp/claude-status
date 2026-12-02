@@ -59,7 +59,7 @@ commands is repeated.
 Pick the runner you already have — the arguments are identical:
 
 ```sh
-npx  @virajp.dev/claude-status --install
+npx @virajp.dev/claude-status --install
 pnpx @virajp.dev/claude-status --install
 bunx @virajp.dev/claude-status --install
 ```

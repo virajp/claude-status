@@ -291,7 +291,7 @@ machine.
 
 ## Wave gate
 
-```
+```sh
 mise run code:all
 mise run site:build
 ```

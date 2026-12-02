@@ -45,7 +45,10 @@ pub fn extract_models(body: &Value) -> Vec<ModelWindow> {
         .filter(|row| row.get("kind").and_then(Value::as_str) == Some("weekly_scoped"))
         .filter_map(|row| {
             let name = row.get("scope")?.get("model")?.get("display_name")?.as_str()?;
-            Some(ModelWindow { name: name.to_string(), percent: row.get("percent")?.as_f64()? })
+            Some(ModelWindow {
+                name: name.to_string(),
+                percent: row.get("percent")?.as_f64()?,
+            })
         })
         .collect()
 }
@@ -58,7 +61,11 @@ fn modern(body: &Value) -> Option<Spend> {
     let limit_minor = limit.get("amount_minor")?.as_f64()?;
 
     Some(Spend {
-        used_minor: spend.get("used").and_then(|u| u.get("amount_minor")).and_then(Value::as_f64).unwrap_or(0.0),
+        used_minor: spend
+            .get("used")
+            .and_then(|u| u.get("amount_minor"))
+            .and_then(Value::as_f64)
+            .unwrap_or(0.0),
         limit_minor,
         exponent: limit.get("exponent").and_then(Value::as_i64).unwrap_or(2) as i32,
         percent: spend.get("percent").and_then(Value::as_f64),
@@ -96,7 +103,13 @@ mod tests {
             { "kind": "weekly_scoped", "group": "weekly", "percent": 40,
               "scope": { "model": null, "surface": "cowork" } },
         ]});
-        assert_eq!(extract_models(&body), vec![ModelWindow { name: "Fable".into(), percent: 12.0 }]);
+        assert_eq!(
+            extract_models(&body),
+            vec![ModelWindow {
+                name: "Fable".into(),
+                percent: 12.0
+            }]
+        );
     }
 
     #[test]
@@ -118,25 +131,31 @@ mod tests {
             // Present too, and must lose.
             "extra_usage": { "monthly_limit": 999, "used_credits": 1 },
         });
-        assert_eq!(extract(&body), Some(Spend {
-            used_minor: 7593.0,
-            limit_minor: 15000.0,
-            exponent: 2,
-            percent: Some(50.62),
-            enabled: Some(true),
-        }));
+        assert_eq!(
+            extract(&body),
+            Some(Spend {
+                used_minor: 7593.0,
+                limit_minor: 15000.0,
+                exponent: 2,
+                percent: Some(50.62),
+                enabled: Some(true),
+            })
+        );
     }
 
     #[test]
     fn the_modern_shape_defaults_its_optional_fields() {
         let body = json!({ "spend": { "limit": { "amount_minor": 15000 } } });
-        assert_eq!(extract(&body), Some(Spend {
-            used_minor: 0.0,
-            limit_minor: 15000.0,
-            exponent: 2,
-            percent: None,
-            enabled: None,
-        }));
+        assert_eq!(
+            extract(&body),
+            Some(Spend {
+                used_minor: 0.0,
+                limit_minor: 15000.0,
+                exponent: 2,
+                percent: None,
+                enabled: None,
+            })
+        );
     }
 
     #[test]
@@ -150,13 +169,16 @@ mod tests {
                 "is_enabled": true,
             },
         });
-        assert_eq!(extract(&body), Some(Spend {
-            used_minor: 7593.0,
-            limit_minor: 15000.0,
-            exponent: 2,
-            percent: Some(50.62),
-            enabled: Some(true),
-        }));
+        assert_eq!(
+            extract(&body),
+            Some(Spend {
+                used_minor: 7593.0,
+                limit_minor: 15000.0,
+                exponent: 2,
+                percent: Some(50.62),
+                enabled: Some(true),
+            })
+        );
     }
 
     #[test]

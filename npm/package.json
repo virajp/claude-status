@@ -14,12 +14,12 @@
     "terminal",
     "macos"
   ],
-  "license": "MIT",
   "homepage": "https://claude-status.virajp.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/virajp/claude-status.git"
   },
+  "license": "MIT",
   "type": "module",
   "bin": {
     "claude-status": "install.mjs"

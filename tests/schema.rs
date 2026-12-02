@@ -4,7 +4,7 @@
 //!
 //! - The **drift** test needs `--features schema`, because generating requires
 //!   `schemars` and the release binary must not carry it (criterion 8). It is
-//!   why `.config/mise/tasks/code/test` runs the suite with that feature on:
+//!   why `.config/mise/tasks/code/test.py` runs the suite with that feature on:
 //!   `cargo test` alone would skip it silently, which is exactly the kind of
 //!   gate that passes with the thing it protects deleted.
 //! - Everything else reads the **committed file** and needs no feature at all,
@@ -105,7 +105,9 @@ fn expected_defaults() -> [(&'static str, i64); 4] {
 }
 
 fn schema_path() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("schemas").join("claude-status.schema.json")
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("schemas")
+        .join("claude-status.schema.json")
 }
 
 fn schema_text() -> String {
@@ -125,8 +127,12 @@ fn schema() -> Value {
 fn validate(instance: &Value) -> Result<(), String> {
     let mut schemas = boon::Schemas::new();
     let mut compiler = boon::Compiler::new();
-    compiler.add_resource("claude-status.schema.json", schema()).map_err(|e| e.to_string())?;
-    let index = compiler.compile("claude-status.schema.json", &mut schemas).map_err(|e| e.to_string())?;
+    compiler
+        .add_resource("claude-status.schema.json", schema())
+        .map_err(|e| e.to_string())?;
+    let index = compiler
+        .compile("claude-status.schema.json", &mut schemas)
+        .map_err(|e| e.to_string())?;
     schemas.validate(instance, index).map_err(|e| format!("{e:#}"))
 }
 
@@ -137,7 +143,11 @@ fn nodes(root: &Value) -> Vec<(String, &serde_json::Map<String, Value>)> {
             Value::Object(map) => {
                 out.push((pointer.clone(), map));
                 for (key, value) in map {
-                    walk(value, format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1")), out);
+                    walk(
+                        value,
+                        format!("{pointer}/{}", key.replace('~', "~0").replace('/', "~1")),
+                        out,
+                    );
                 }
             }
             Value::Array(items) => {
@@ -186,7 +196,7 @@ fn the_generated_schema_is_already_dprint_formatted() {
 
     let out = std::process::Command::new("mise")
         .args(["x", "--", "dprint", "check", "--config"])
-        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("dprint.json"))
+        .arg(Path::new(env!("CARGO_MANIFEST_DIR")).join("dprint.jsonc"))
         .arg(&path)
         .current_dir(env!("CARGO_MANIFEST_DIR"))
         .output();
@@ -268,7 +278,11 @@ fn the_schemas_id_is_the_url_the_binary_writes() {
 #[test]
 fn a_freshly_written_config_validates_against_the_schema() {
     let shipped = write::non_defaults(&Config::default());
-    assert_eq!(shipped[write::SCHEMA_KEY].as_str(), Some(write::SCHEMA_URL), "the writer still stamps the pointer");
+    assert_eq!(
+        shipped[write::SCHEMA_KEY].as_str(),
+        Some(write::SCHEMA_URL),
+        "the writer still stamps the pointer"
+    );
     validate(&shipped).expect("the config `--configure` writes on a clean machine validates");
 
     // Then the real path, layer by layer: a user file on disk, merged through
@@ -325,7 +339,10 @@ fn the_schema_carries_every_description_it_was_written_with() {
         described.len(),
         described.iter().map(|(p, _)| p).collect::<Vec<_>>(),
     );
-    assert!(described.iter().all(|(_, d)| !d.trim().is_empty()), "an empty description is a lost one wearing a key");
+    assert!(
+        described.iter().all(|(_, d)| !d.trim().is_empty()),
+        "an empty description is a lost one wearing a key"
+    );
 
     // The count alone does not hold the *prose*. Replacing all 49 strings with
     // `"x"` keeps the count at 49 and every one non-empty, and the drift test
@@ -353,7 +370,13 @@ fn description_digest(described: &[(String, &str)]) -> u64 {
     pairs.sort_by(|a, b| a.0.cmp(&b.0));
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
     for (pointer, text) in pairs {
-        for byte in pointer.as_bytes().iter().chain(b"\0").chain(text.as_bytes()).chain(b"\0") {
+        for byte in pointer
+            .as_bytes()
+            .iter()
+            .chain(b"\0")
+            .chain(text.as_bytes())
+            .chain(b"\0")
+        {
             hash ^= u64::from(*byte);
             hash = hash.wrapping_mul(0x100_0000_01b3);
         }
@@ -383,7 +406,10 @@ fn every_top_level_property_is_described() {
     // `$schema` is a pointer rather than a setting — it is not something a
     // user chooses, so there is nothing to tell them about it.
     let expected: BTreeSet<&str> = ["$schema"].into_iter().collect();
-    assert_eq!(undescribed, expected, "a config key an editor cannot explain is a key nobody will set correctly");
+    assert_eq!(
+        undescribed, expected,
+        "a config key an editor cannot explain is a key nobody will set correctly"
+    );
 }
 
 /// The root stays a plain object with plain `properties`.
@@ -397,9 +423,19 @@ fn every_top_level_property_is_described() {
 fn the_root_is_a_plain_object_schema() {
     let schema = schema();
     assert_eq!(schema["type"].as_str(), Some("object"));
-    assert_eq!(schema["additionalProperties"], Value::Bool(false), "the root is closed, which is what --doctor reports on");
-    assert!(schema.get("$ref").is_none(), "a $ref root breaks tests/defaults_integrity.rs");
-    assert!(schema.get("allOf").is_none(), "an allOf root breaks tests/defaults_integrity.rs");
+    assert_eq!(
+        schema["additionalProperties"],
+        Value::Bool(false),
+        "the root is closed, which is what --doctor reports on"
+    );
+    assert!(
+        schema.get("$ref").is_none(),
+        "a $ref root breaks tests/defaults_integrity.rs"
+    );
+    assert!(
+        schema.get("allOf").is_none(),
+        "an allOf root breaks tests/defaults_integrity.rs"
+    );
     assert!(schema["properties"].is_object());
 }
 
@@ -410,8 +446,10 @@ fn the_root_is_a_plain_object_schema() {
 #[test]
 fn the_only_defaults_in_the_schema_are_the_four_caps() {
     let schema = schema();
-    let with_defaults: Vec<(String, &Value)> =
-        nodes(&schema).into_iter().filter_map(|(ptr, node)| node.get("default").map(|d| (ptr, d))).collect();
+    let with_defaults: Vec<(String, &Value)> = nodes(&schema)
+        .into_iter()
+        .filter_map(|(ptr, node)| node.get("default").map(|d| (ptr, d)))
+        .collect();
 
     let found: Vec<(&str, &Value)> = with_defaults
         .iter()
@@ -420,7 +458,10 @@ fn the_only_defaults_in_the_schema_are_the_four_caps() {
     let expected: Vec<(&str, Value)> = expected_defaults().iter().map(|(k, v)| (*k, Value::from(*v))).collect();
     let expected: Vec<(&str, &Value)> = expected.iter().map(|(k, v)| (*k, v)).collect();
 
-    assert_eq!(found, expected, "schemars inlined a shipped value the published schema has never carried");
+    assert_eq!(
+        found, expected,
+        "schemars inlined a shipped value the published schema has never carried"
+    );
 }
 
 /// Exactly one `title`, and it is the root's.
@@ -434,9 +475,16 @@ fn the_only_defaults_in_the_schema_are_the_four_caps() {
 #[test]
 fn the_schema_has_one_title_and_it_is_the_products_name() {
     let schema = schema();
-    let titles: Vec<(String, &Value)> =
-        nodes(&schema).into_iter().filter_map(|(ptr, node)| node.get("title").map(|t| (ptr, t))).collect();
-    assert_eq!(titles.len(), 1, "found titles at {:?}", titles.iter().map(|(p, _)| p).collect::<Vec<_>>());
+    let titles: Vec<(String, &Value)> = nodes(&schema)
+        .into_iter()
+        .filter_map(|(ptr, node)| node.get("title").map(|t| (ptr, t)))
+        .collect();
+    assert_eq!(
+        titles.len(),
+        1,
+        "found titles at {:?}",
+        titles.iter().map(|(p, _)| p).collect::<Vec<_>>()
+    );
     assert_eq!(titles[0].0, "", "the only title belongs to the root");
 }
 
@@ -450,9 +498,14 @@ fn the_schema_has_one_title_and_it_is_the_products_name() {
 #[test]
 fn the_schema_carries_no_generator_specific_format_keywords() {
     let schema = schema();
-    let formats: Vec<(String, &Value)> =
-        nodes(&schema).into_iter().filter_map(|(ptr, node)| node.get("format").map(|f| (ptr, f))).collect();
-    assert!(formats.is_empty(), "schemars' own type vocabulary leaked into the published schema: {formats:?}");
+    let formats: Vec<(String, &Value)> = nodes(&schema)
+        .into_iter()
+        .filter_map(|(ptr, node)| node.get("format").map(|f| (ptr, f)))
+        .collect();
+    assert!(
+        formats.is_empty(),
+        "schemars' own type vocabulary leaked into the published schema: {formats:?}"
+    );
 }
 
 /// `$defs` holds the three shapes that are genuinely shared, and no more.
@@ -463,7 +516,12 @@ fn the_schema_carries_no_generator_specific_format_keywords() {
 #[test]
 fn the_schema_defines_exactly_the_three_shared_shapes() {
     let schema = schema();
-    let defs: BTreeSet<&str> = schema["$defs"].as_object().expect("a $defs object").keys().map(String::as_str).collect();
+    let defs: BTreeSet<&str> = schema["$defs"]
+        .as_object()
+        .expect("a $defs object")
+        .keys()
+        .map(String::as_str)
+        .collect();
     let expected: BTreeSet<&str> = ["color", "style", "segmentEntry"].into_iter().collect();
     assert_eq!(defs, expected);
 }
