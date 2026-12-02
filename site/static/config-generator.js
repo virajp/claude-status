@@ -448,10 +448,7 @@ export function describeField(node, root) {
     const states = [];
     for (const type of schema.type) {
       if (type === "boolean") {
-        states.push({ label: "on", value: true }, {
-          label: "off",
-          value: false,
-        });
+        states.push({ label: "on", value: true }, { label: "off", value: false });
       } else if (type === "null") {
         states.push({ label: "clear (null)", value: null });
       } else {

@@ -620,8 +620,8 @@ would blank the block and draw a bar with no separators.
 
 **Unknown-key detection covers closed objects only.** Five maps are open at the
 key level — `palette`, `symbols`, `typeSymbols`, `segments` and
-`subagent.statuses` — because their keys are names the user chooses, __so no key
-in them can be *unknown*__. Their **values** are still closed: `segments.foo` is
+`subagent.statuses` — because their keys are names the user chooses, **so no key
+in them can be *unknown***. Their **values** are still closed: `segments.foo` is
 a legal segment id this build may not know, while `segments.foo.bge` is a typo
 and is reported as one. Where the binary has a list to check an open key against
 it says so as a note rather than a warning; for `typeSymbols` and
@@ -1436,8 +1436,8 @@ it was found** is reported.
 **Decided 2026-08-21** (`macos-only`), after review pointed out the ordering was
 real in the code and unwritten.
 
-The four gates decide whether the figure is *drawn*; __they do not decide
-whether it is *fetched*__. So `--doctor` on a config with `spend` absent from
+The four gates decide whether the figure is *drawn*; **they do not decide
+whether it is *fetched***. So `--doctor` on a config with `spend` absent from
 `lines` still performs the authenticated request, and then reports
 `gate 1 ✗ HIDDEN`. **"You have it switched off" and "your token is rejected" are
 different answers, and a passive `--doctor` could not tell them apart.**
@@ -2116,7 +2116,7 @@ another repository needs one, because `GITHUB_TOKEN` cannot reach outside this
 repo.
 
 It is a **GitHub App** — `APP_ID` (the App's *Client ID*, not the numeric App
-ID) and `APP_KEY` — and __what is at rest only authorises *minting*__: the token
+ID) and `APP_KEY` — and **what is at rest only authorises *minting***: the token
 itself is scoped to the tap repository, narrowed to `contents: write`, valid for
 an hour, and revoked when the job ends. **A PAT would have been account-wide and
 a deploy key would have pushed to the tap forever.**
