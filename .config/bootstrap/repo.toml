@@ -3,7 +3,7 @@
 format = 3
 
 # The bootstrap commit of the last sync. The sync writes it.
-bootstrap_commit = "a2f18f9b301f7d4e4c8be8f8e33ff6494d272bf9"
+bootstrap_commit = "6d9913dde43f6f0c7b9ee95dfe82e2b5479bddcc"
 core_branches = [ "main", "develop" ]
 default_branch = "develop"
 environments = [ "dev", "ci" ]

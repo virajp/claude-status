@@ -4,6 +4,9 @@
 [tools]
 [tools."aqua:rust-lang/rust-analyzer"]
 version = "latest"
+[tools."cargo:cargo-edit"]
+depends = [ "core:rust", "zola" ]
+version = "latest"
 [tools."core:rust"]
 profile = "default"
 version = "latest"

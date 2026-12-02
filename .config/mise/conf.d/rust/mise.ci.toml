@@ -2,6 +2,9 @@
 # The next sync writes it again, and each change in this file is lost.
 
 [tools]
+[tools."cargo:cargo-edit"]
+depends = [ "core:rust", "zola" ]
+version = "latest"
 [tools."core:rust"]
 profile = "default"
 version = "latest"
