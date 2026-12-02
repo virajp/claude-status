@@ -630,22 +630,21 @@ fn split_jobs(workflow: &str) -> (String, Vec<(&str, String)>) {
 
 /// **Criterion 7, made mechanical.** "Is a pointer and contains no
 /// configuration reference that the site also carries" is a judgement; these
-/// are the three marks of the thing it is judging.
+/// are the marks of the thing it is judging.
 ///
 /// The readme was a 297-line project page one commit before this cycle. Cutting
 /// it to a pointer deleted roughly 250 lines — three fenced config examples and
 /// four tables — and every one of those facts now lives on the site. This test
 /// is what stops them growing back here, because "just a short configuration
 /// section" is exactly how two canonical documents start.
+///
+/// It no longer counts lines. A limit of 100 lines was a stand-in for "no
+/// configuration reference", and it failed a readme that had grown by other
+/// content; the fence and key checks below test the real thing
+/// (docs/decisions.md, "The readme has no line limit").
 #[test]
 fn the_readme_is_a_pointer_and_not_a_second_configuration_reference() {
     let readme = read("readme.md");
-
-    let lines = readme.lines().count();
-    assert!(
-        lines < 100,
-        "readme.md is {lines} lines — it is growing back into a second copy of the site"
-    );
 
     for fence in ["```json", "```jsonc"] {
         assert!(

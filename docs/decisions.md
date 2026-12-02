@@ -2804,6 +2804,23 @@ because bootstrap writes `dprint.jsonc`, and the gate excludes are now
 `code_files.excludes` of `[tools.mise]`. `code:all`, because the shipped
 `code --all` does the same work.
 
+### The readme has no line limit
+
+**Decided 2026-12-02.**
+`the_readme_is_a_pointer_and_not_a_second_configuration_reference`
+in `tests/site.rs` no longer counts lines. Since the site cycle (`73bffc4`), it
+refused a readme of 100 lines or more.
+
+**The first half.** The site cycle cut the readme from 297 lines to a pointer:
+three fenced config examples and four tables moved to the site. The line limit
+was there to stop that reference from growing back.
+
+**Why it went.** The limit tested a stand-in, not the rule. The readme grew to
+105 lines with content that is not a configuration reference, and the test went
+red on `develop` while the rule held. The test keeps the checks that test the
+rule itself: no `json` or `jsonc` block, no config key name, and a link to the
+site.
+
 ---
 
 ## Provenance
