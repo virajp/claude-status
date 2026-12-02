@@ -447,6 +447,7 @@ python	.config/mise/tasks/code/lint/90-uv.py
 python	.config/mise/tasks/setup/deps/50-python.py
 rust	.config/mise/conf.d/rust/mise.ci.toml
 rust	.config/mise/conf.d/rust/mise.dev.toml
+rust	.config/mise/tasks/setup/deps/55-rust.py
 vscode	.config/mise/conf.d/vscode/mise.dev.toml
 vscode	.config/mise/tasks/setup/vscode.py
 vscode	.vscode/extensions.json	{"kind":"item","path":["recommendations"],"value":"github.vscode-github-actions"}
