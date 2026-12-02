@@ -150,7 +150,7 @@ jobs:
 
       # Installs zola from .config/mise/conf.d/rust/mise.ci.toml, which the
       # rust tool of bootstrap writes for `MISE_ENV=ci` as well as for dev.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       # Builds into site/public/ and then runs `zola check
       # --skip-external-links`, which is the internal-link gate. See the task
