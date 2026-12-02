@@ -1,6 +1,6 @@
 [package]
 name = "claude-status"
-version = "1.3.0" # the binary's version, and the tag `verify` gates on
+version = "1.3.1" # the binary's version, and the tag `verify` gates on
 edition = "2024"
 
 # An integration test in tests/ cannot link a bin target, so the golden and
