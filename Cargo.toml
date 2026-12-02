@@ -50,7 +50,7 @@ serde = { default-features = false, features = [ "derive", "std" ], version = "1
 # The reason for the ban on native-tls is unaffected: this is still rustls, and
 # still links no openssl. See
 # [The spend fetch trusts the OS, not a baked root set](docs/decisions.md#the-spend-fetch-trusts-the-os-not-a-baked-root-set).
-ureq = { default-features = false, features = [ "platform-verifier", "rustls" ], version = "3.4" }
+ureq = { default-features = false, features = [ "platform-verifier", "rustls" ], version = "3.5" }
 
 # Untyped `Value` parsing, the deep merge, cache/mirror serialisation, and the
 # one `from_value` that turns the merged config into types. `std` must stay
@@ -71,7 +71,7 @@ ureq = { default-features = false, features = [ "platform-verifier", "rustls" ],
 # Both are covered: `settings::tests::unrelated_keys_survive_with_their_values_
 # and_their_order` asserts the order of a user's keys directly, and goes red if
 # this feature is removed.
-serde_json = { default-features = false, features = [ "std", "preserve_order" ], version = "1.0.151" }
+serde_json = { default-features = false, features = [ "std", "preserve_order" ], version = "1.0.154" }
 
 # The JSON-schema generator, and the **only** optional dependency. It is a
 # genuine `[dependencies]` entry rather than a dev-dependency because a

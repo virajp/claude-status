@@ -110,7 +110,7 @@ jobs:
           # an error, which is the worst way for this to fail.
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       # `main` is the release branch. A `v*` tag cut from `develop` would build
       # and publish code that was never merged, and the version it claims would
@@ -201,7 +201,7 @@ jobs:
       # traded away was an extra tool download, and the risk taken on was a
       # release gate that fails at random. Installing the declared set is what
       # reliably applies `profile = "default"`.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       # **The same belt-and-braces `ci.yml` carries, and this job wanted it
       # more.** Dropping `install_args` above made the `minimal`-profile resync
@@ -248,7 +248,7 @@ jobs:
         with:
           ref: ${{ github.ref }}
 
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       - name: Build ${{ matrix.target }}
         run: mise run build:statusline --target ${{ matrix.target }}
@@ -305,7 +305,7 @@ jobs:
       # their minutes and produced an artifact. A tool download failing here is
       # a green build with no release — and that is precisely how 2026-08-22
       # failed, with `mise-action` dying on `pnpm` before any repo command ran.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
         with:
           install: false
 
@@ -701,7 +701,7 @@ jobs:
       # The one download below — `npm install -g npm@latest` — is deliberate and
       # different in kind. It comes from the registry this job exists to talk to,
       # so it cannot fail in a way the publish itself would have survived.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
         with:
           install: false
 

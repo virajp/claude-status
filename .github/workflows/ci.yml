@@ -86,7 +86,7 @@ jobs:
       # the install made rustup resync to a `minimal` profile on some runs and
       # not others, so clippy existed intermittently and the gate failed at
       # random. Install the declared set.
-      - uses: jdx/mise-action@v4
+      - uses: jdx/mise-action@v5
 
       # **Belt and braces against a flake this repo has already been bitten by
       # twice.** The mise config declares the `default` profile; this checks
