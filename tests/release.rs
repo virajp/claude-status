@@ -928,6 +928,27 @@ fn the_bump_job_renders_metadata_after_committing_the_formula() {
     );
 }
 
+/// **Each `L` helper finds `local.py` from any folder.**
+///
+/// `bump-tap` runs `cd tap` and then calls `L render_formula_api`. With a
+/// relative path to `local.py`, that call failed, and the v1.3.1 release
+/// pushed no formula to the tap. The path must start at `$GITHUB_WORKSPACE`.
+#[test]
+fn every_release_helper_calls_local_py_by_an_absolute_path() {
+    let workflow = read(".github/workflows/release.yml");
+    let helpers: Vec<&str> = workflow
+        .lines()
+        .filter(|l| l.trim_start().starts_with("L() {"))
+        .collect();
+    assert!(!helpers.is_empty(), "release.yml defines no `L` helper");
+    for line in helpers {
+        assert!(
+            line.contains("\"$GITHUB_WORKSPACE/.config/mise/tasks/_scripts/local.py\""),
+            "an `L` helper calls local.py by a relative path, which breaks after a `cd`:\n{line}"
+        );
+    }
+}
+
 /// **The shipped template is a formula, not a stub.**
 ///
 /// It is the only copy of `desc`, `homepage`, `caveats` and the `depends_on`
