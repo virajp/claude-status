@@ -79,6 +79,11 @@ env:
 jobs:
   check:
     runs-on: macos-latest
+    # The synced `.config/mise/conf.d/mise/mise.ci.toml` sets `os = "linux"`,
+    # because bootstrap expects CI on Linux. On this macOS runner, mise then
+    # installs Linux binaries that cannot run. `MISE_OS` overrides that setting.
+    env:
+      MISE_OS: macos
     steps:
       - uses: actions/checkout@v7
 

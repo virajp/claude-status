@@ -184,6 +184,10 @@ jobs:
       matrix:
         os: [ macos-latest ]
     runs-on: ${{ matrix.os }}
+    # The synced mise.ci.toml sets `os = "linux"`. On a macOS runner, mise then
+    # installs Linux binaries that cannot run. `MISE_OS` overrides that setting.
+    env:
+      MISE_OS: ${{ startsWith(matrix.os, 'macos') && 'macos' || 'linux' }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -243,6 +247,10 @@ jobs:
           - target: aarch64-apple-darwin
             os: macos-latest
     runs-on: ${{ matrix.os }}
+    # The synced mise.ci.toml sets `os = "linux"`. On a macOS runner, mise then
+    # installs Linux binaries that cannot run. `MISE_OS` overrides that setting.
+    env:
+      MISE_OS: ${{ startsWith(matrix.os, 'macos') && 'macos' || 'linux' }}
     steps:
       - uses: actions/checkout@v7
         with:
