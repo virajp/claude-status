@@ -374,6 +374,9 @@ body {
 }
 
 /* The design's one curve, applied to the only things that move. */
+/* `!important` is the point here: a reduced-motion preference must win over
+ * every transition and animation, whatever its specificity. */
+/* eslint-disable css/no-important */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -383,6 +386,7 @@ body {
     animation-iteration-count: 1 !important;
   }
 }
+/* eslint-enable css/no-important */
 
 /* Visible only when focused — a keyboard user's way past the nav. */
 .skip {
@@ -1327,8 +1331,9 @@ pre {
   padding: 2px;
 }
 
-.gen-rgb {
-  width: 5rem !important;
+/* The same specificity as `.gen-fields input[type="number"]`, and later. */
+.gen-fields input.gen-rgb {
+  width: 5rem;
 }
 
 .gen-rgb-group {
@@ -1377,8 +1382,12 @@ pre {
   color: var(--text-hi);
 }
 
-.gen-remove {
-  color: var(--text-muted) !important;
+/* Above the button rules and their :hover in specificity, so the colour
+ * stays muted on hover as well. */
+.gen-remove,
+:is(.gen-fields, .gen-actions) button.gen-remove,
+:is(.gen-fields, .gen-actions) button.gen-remove:hover {
+  color: var(--text-muted);
 }
 
 .gen-order {
@@ -1429,10 +1438,14 @@ pre {
   align-items: center;
 }
 
-.gen-primary {
-  background: var(--surface-accent) !important;
-  border-color: var(--surface-accent) !important;
-  color: var(--text-on-accent) !important;
+/* Above the button rules and their :hover in specificity, so the filled
+ * look does not change on hover. */
+.gen-primary,
+:is(.gen-fields, .gen-actions) button.gen-primary,
+:is(.gen-fields, .gen-actions) button.gen-primary:hover {
+  background: var(--surface-accent);
+  border-color: var(--surface-accent);
+  color: var(--text-on-accent);
 }
 
 .gen-copied {

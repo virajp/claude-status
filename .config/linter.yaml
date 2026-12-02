@@ -1,0 +1,46 @@
+# @virajp.dev/linter configuration
+#
+# Add custom ignores, rule overrides, and additional config blocks below.
+
+version: 1
+
+# ignores:
+#   - "**/generated/**"
+#   - "**/*.d.ts"
+#
+# overrides:
+#   typescript:
+#     rules:
+#       "@typescript-eslint/no-explicit-any": "error"
+#
+# configs:
+#   - name: "custom"
+#     files: ["**/*.ts"]
+#     rules: {}
+
+configs:
+  # The site is plain CSS and uses no Tailwind. The tailwindcss rules read
+  # every property against Tailwind's list, so they reject valid CSS such as
+  # `src` and `font-display` in @font-face, `text-wrap` and `accent-color`.
+  # The non-baseline features below are progressive enhancements: a browser
+  # that does not know one ignores it, and the page still works.
+  - name: "site-css-is-not-tailwind"
+    files: [ "site/**/*.css" ]
+    rules:
+      "tailwindcss/no-invalid-properties": "off"
+      "tailwindcss/no-important": "off"
+      "tailwindcss/prefer-theme-tokens": "off"
+      "tailwindcss/use-baseline": "off"
+      # Named one by one, so a new non-baseline feature still fails the gate.
+      "css/use-baseline":
+        - "error"
+        - allowSelectors: [ "selection" ]
+          allowMediaConditions: [ "prefers-reduced-transparency" ]
+          allowProperties: [ "accent-color", "backdrop-filter", "text-wrap" ]
+          allowPropertyValues: { "text-wrap": [ "pretty", "balance" ] }
+  # zola content files start with TOML front matter between `+++` lines. Its
+  # `#` comments are not headings.
+  - name: "zola-front-matter"
+    files: [ "site/content/**/*.md" ]
+    rules:
+      "markdown/no-multiple-h1": "off"
