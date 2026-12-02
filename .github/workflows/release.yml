@@ -367,7 +367,7 @@ jobs:
           set -e
           # The helpers are Python (`_scripts/local.py`, standard library only, so
           # this job needs no mise tools). Same names as the old Bash functions.
-          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
+          L() { python3 "$GITHUB_WORKSPACE/.config/mise/tasks/_scripts/local.py" "$@"; }
           supported_targets() { L supported_targets; }
           target_count() { L target_count; }
           asset_name() { L asset_name "$@"; }
@@ -493,7 +493,7 @@ jobs:
           set -o pipefail
           # The helpers are Python (`_scripts/local.py`, standard library only, so
           # this job needs no mise tools). Same names as the old Bash functions.
-          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
+          L() { python3 "$GITHUB_WORKSPACE/.config/mise/tasks/_scripts/local.py" "$@"; }
           digest_for() { L digest_for "$@"; }
           tag="v$VERSION"
 
@@ -579,7 +579,7 @@ jobs:
           set -e
           # The helpers are Python (`_scripts/local.py`, standard library only, so
           # this job needs no mise tools). Same names as the old Bash functions.
-          L() { python3 .config/mise/tasks/_scripts/local.py "$@"; }
+          L() { python3 "$GITHUB_WORKSPACE/.config/mise/tasks/_scripts/local.py" "$@"; }
 
           # The whole formula is rendered from this repo's template, not
           # patched in place over there. The tap is a generated artefact: it is
