@@ -78,7 +78,6 @@ def run_engine(folder, env=None):
   Returns the exit code of the engine."""
   # The tools come from the [tools.*] tables of .config/bootstrap/tools.toml
   # and from the required members of the pack base.
-  engine = os.environ.get("BOOTSTRAP_BIN") or shutil.which("bootstrap") or "bootstrap"
   try:
     return subprocess.run(
       [engine, "sync", *dry_run],
@@ -90,6 +89,30 @@ def run_engine(folder, env=None):
     # The codes of the shell for a command that it cannot find or run.
     print(f"{engine}: {e.strerror}", file=sys.stderr, flush=True)
     return 127 if isinstance(e, FileNotFoundError) else 126
+
+
+def upgrade_engine():
+  """Upgrades the bootstrap of mise to its latest release before the first
+  sync, and returns the path of the engine. BOOTSTRAP_BIN, a local build, gets
+  no upgrade. A failed upgrade, for example offline, prints a warning, and the
+  sync runs with the installed engine: its version check still stops a sync
+  that needs a newer one."""
+  if os.environ.get("BOOTSTRAP_BIN"):
+    return os.environ["BOOTSTRAP_BIN"]
+  helpers.print_header("Upgrading the bootstrap engine ...")
+  # --inactive also upgrades the engine where no mise config requests it, for
+  # example before the first sync.
+  rc = subprocess.run(["mise", "upgrade", "--yes", "--inactive", "github:virajp/bootstrap"], check=False).returncode
+  if rc != 0:
+    helpers.print_warn(f"mise upgrade failed (exit {rc}): the sync runs with the installed engine")
+  # The upgrade removes the old version, which can be on the PATH of this task,
+  # so mise finds the binary again.
+  found = subprocess.run(
+    ["mise", "which", "bootstrap"], check=False, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True
+  )
+  return (
+    found.stdout.strip() if found.returncode == 0 and found.stdout.strip() else shutil.which("bootstrap") or "bootstrap"
+  )
 
 
 def has_task(folder, path):
@@ -251,4 +274,5 @@ def sync_repo(folder, env=None):
 root = os.environ["MISE_PROJECT_ROOT"]
 if not dry_run:
   require_clean(root, "this repository")
+engine = upgrade_engine()
 sync_repo(root)
