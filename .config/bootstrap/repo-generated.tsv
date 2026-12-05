@@ -452,4 +452,4 @@ vscode	.config/mise/conf.d/vscode/mise.dev.toml
 vscode	.config/mise/tasks/setup/vscode.py
 vscode	.vscode/extensions.json	{"kind":"item","path":["recommendations"],"value":"github.vscode-github-actions"}
 vscode	.vscode/extensions.json	{"kind":"item","path":["recommendations"],"value":"meta.pyrefly"}
-vscode	.vscode/settings.json
+vscode	.vscode/settings.json	{"kind":"key","path":["python.pyrefly.configPath"]}
