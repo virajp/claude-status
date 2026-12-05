@@ -5,7 +5,7 @@
 # ///
 # MISE description="Run the cargo test suite (code:test)"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 

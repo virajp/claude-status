@@ -5,7 +5,7 @@
 # ///
 # MISE description="The functions that this repository's own tasks share"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The release helpers of this repository: the crate version, the target table,
 # the asset names, the reproducible archive, the digest lookup, the formula

@@ -5,7 +5,7 @@
 # ///
 # MISE description="Stage a publishable copy of npm/ with the release's tag, asset name and digest injected"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Usage:  python3 .config/mise/tasks/release/npm-package.py <SHA256SUMS> [<out-dir>]
 #         mise run release:npm-package -- SHA256SUMS

@@ -5,7 +5,7 @@
 # ///
 # MISE description="Copy the schema, the shipped defaults and the readme images into the site's static tree"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The config generator's two inputs, put where a browser can fetch them.
 #

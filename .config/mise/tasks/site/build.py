@@ -6,7 +6,7 @@
 # MISE description="Build the documentation site (zola) and check its internal links"
 # MISE dir="{{ config_root }}"
 # MISE depends=["site:assets"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--drafts" help="include pages marked draft"
 # USAGE flag "--minify" help="minify the generated HTML"

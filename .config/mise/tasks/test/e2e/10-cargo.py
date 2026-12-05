@@ -5,7 +5,7 @@
 # ///
 # MISE description="Run the end-to-end tests (cargo test --test e2e)"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 

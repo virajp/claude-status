@@ -5,7 +5,7 @@
 # ///
 # MISE description="Lint the Rust crate with clippy"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="lint the crate even when no Rust file is uncommitted"
 # USAGE flag "--debug" help="emit debug logs"

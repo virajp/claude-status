@@ -5,7 +5,7 @@
 # ///
 # MISE description="Regenerate schemas/claude-status.schema.json from the config types"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--check" help="fail if the committed schema has drifted, instead of rewriting it"
 

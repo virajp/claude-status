@@ -6,7 +6,7 @@
 # MISE description="Build the statusline binary for every published target and smoke-test it"
 # MISE dir="{{ config_root }}"
 # MISE depends=["build:clean"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--target <target>" help="build one Rust target triple instead of every one"

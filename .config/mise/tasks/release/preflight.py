@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Check a release can be cut from here before the tag is pushed"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The local mirror of `release.yml`'s gates, run before the tag exists.
 #
