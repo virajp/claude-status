@@ -6,7 +6,7 @@
 # MISE description="Serve the documentation site locally with live reload"
 # MISE dir="{{ config_root }}"
 # MISE depends=["site:assets"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--port <port>" help="port to bind (default 1111)"
 # USAGE flag "--open" help="open the site in the default browser"

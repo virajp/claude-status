@@ -6,7 +6,7 @@
 # MISE description="Run the test suite (cargo test, with the schema feature)"
 # MISE dir="{{ config_root }}"
 # MISE depends=["site:assets"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 

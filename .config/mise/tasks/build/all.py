@@ -6,7 +6,7 @@
 # MISE description="Build every published target"
 # MISE dir="{{ config_root }}"
 # MISE depends=["build:clean"]
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 

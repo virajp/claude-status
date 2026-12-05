@@ -5,7 +5,7 @@
 # ///
 # MISE description="Lint the GitHub workflows with actionlint"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="lint the workflows even when none is uncommitted"
 # USAGE flag "--debug" help="emit debug logs"

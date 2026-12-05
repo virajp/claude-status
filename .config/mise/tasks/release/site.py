@@ -5,7 +5,7 @@
 # ///
 # MISE description="Cut and push the next site-v<N> tag, from main, when the site changed"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The task of `release:site:prod` ([release.site.prod] in
 # .config/bootstrap/repo.toml). Nothing here is a second gate: `gate` in

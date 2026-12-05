@@ -5,7 +5,7 @@
 # ///
 # MISE description="Cut and push the v<version> tag of the binary, from main"
 # MISE dir="{{ config_root }}"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The task of `release:claude-status:prod` ([release.claude-status.prod] in
 # .config/bootstrap/repo.toml), which runs `release:preflight` first. Nothing

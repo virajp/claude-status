@@ -4,7 +4,7 @@
 # dependencies = []
 # ///
 # MISE description="Clean the build artifacts"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import shutil
