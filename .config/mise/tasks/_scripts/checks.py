@@ -14,6 +14,7 @@
 # text, because the same predicate is an error in one task and a note in
 # another. The one exception is get_main_worktree_path, which returns a path.
 
+import os
 import subprocess
 
 
@@ -99,9 +100,18 @@ def is_git_worktree():
 
 def get_main_worktree_path():
   """The absolute path of the main worktree, which `git worktree list` gives
-  first. An empty string when git gives nothing."""
+  first. An empty string when git gives nothing.
+
+  For a submodule, git gives its git folder below .git/modules, because the
+  checkout is in core.worktree of that folder. Then the path is the checkout.
+  """
   result = subprocess.run(["git", "worktree", "list", "--porcelain"], check=False, stdout=subprocess.PIPE, text=True)
   lines = result.stdout.split("\n")
   if not result.stdout:
     return ""
-  return lines[0].removeprefix("worktree ")
+  path = lines[0].removeprefix("worktree ")
+  if not os.path.exists(os.path.join(path, ".git")):
+    core = _git_out("-C", path, "config", "core.worktree")
+    if core:
+      path = os.path.realpath(os.path.join(path, core))
+  return path
