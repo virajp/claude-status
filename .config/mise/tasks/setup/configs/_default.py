@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Sync the shared files of this repository's tools from bootstrap"
-# MISE tools={uv="latest", python="3.14", "github:virajp/bootstrap"="latest"}
+# MISE tools={uv="latest", python="latest", "github:virajp/bootstrap"="latest"}
 
 # USAGE flag "--dry-run" help="show the changes without writing them; no branch and no commit"
 # USAGE flag "--verbose" help="list each file, also an unchanged one"

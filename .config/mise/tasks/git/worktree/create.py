@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Create a worktree for a branch, and set it up"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE arg "<branch>" help="the branch of the worktree; a branch that does not exist is created"
 # USAGE flag "--from <base>" help="the base of a new branch; the default is the default branch"
 # USAGE flag "--current" help="cut a new branch from the current branch, not from the default branch"

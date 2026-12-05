@@ -12,7 +12,7 @@
 # would be for the wrong folder.
 # MISE dir="{{ config_root }}"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import locale
 import os

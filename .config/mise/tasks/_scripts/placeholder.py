@@ -7,7 +7,7 @@
 # ///
 # MISE description="Renders the prompt for tasks no stack has filled yet"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Imported by each task that is a SLOT with no fill: a task whose name is part
 # of the contract but whose mechanism depends on a stack that nobody has pinned.

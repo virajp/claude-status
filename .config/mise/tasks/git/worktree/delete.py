@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Delete the worktree of a branch, and the branch when a core branch has it"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE arg "<branch>" help="the branch whose worktree to delete"
 
 # The task finds the worktree by its branch in `git worktree list`, at any

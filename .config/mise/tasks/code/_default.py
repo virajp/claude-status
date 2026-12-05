@@ -7,7 +7,7 @@
 # ///
 # MISE description="Format and lint the uncommitted files (every file with --all), and scan all code"
 # MISE dir="."
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="format and lint every file of this repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"

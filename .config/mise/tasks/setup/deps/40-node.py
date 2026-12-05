@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install the Node dependencies, then report the outdated ones, and with audit = \"package-manager\" the vulnerable ones; --upgrade upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--upgrade" help="upgrade the dependencies to the latest versions in their package.json ranges instead of installing from the lockfile"
 
 import os

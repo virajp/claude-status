@@ -7,7 +7,7 @@
 # ///
 # MISE description="The merge both git:merge:* tasks run"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The Python form of the shell library merge. It has the same function, the
 # same landing modes, the same git commands in the same order, the same output

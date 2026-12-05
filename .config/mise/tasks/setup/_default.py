@@ -7,7 +7,7 @@
 # ///
 # MISE description="Setup the project: install tools, dependencies and hooks; --upgrade also upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--upgrade" help="also upgrade tools, dependencies, plugins and hooks"
 # USAGE flag "--all" help="Setup all: workspace"

@@ -7,7 +7,7 @@
 # ///
 # MISE description="Check the shell scripts with ShellCheck"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="check every shell script of the repository"
 # USAGE flag "--debug" help="emit debug logs"

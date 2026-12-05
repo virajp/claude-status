@@ -7,7 +7,7 @@
 # ///
 # MISE description="Initialise a fresh git worktree: checkout submodules, copy local files, install tools, secrets and deps (lighter than setup)"
 # MISE hide=false
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import os
 import subprocess

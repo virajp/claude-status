@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Bring the core branches up to date from origin, here and in each member"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="also each other branch of origin, not only the core branches and the default branch"
 
 # The task fetches origin in this repository and in each submodule and sibling

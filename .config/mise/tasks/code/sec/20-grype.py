@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Scan the dependencies with grype"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--staged" help="do nothing: grype has no staged mode"

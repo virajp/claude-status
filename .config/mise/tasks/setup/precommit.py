@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install pre-commit hooks; --upgrade also updates them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14", pre-commit="latest"}
+# MISE tools={uv="latest", python="latest", pre-commit="latest"}
 
 # USAGE flag "--upgrade" help="also update the hook revisions"
 

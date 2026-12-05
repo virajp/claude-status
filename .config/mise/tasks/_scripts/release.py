@@ -7,7 +7,7 @@
 # ///
 # MISE description="The release library: the steps of each release:<project>:<kind> task"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The steps of a [release.<project>.<kind>] table of repo.toml. Each
 # release:<project>:<kind> task calls main(project, kind). See

@@ -14,7 +14,7 @@ uv_venv_auto = "create|source"
 
 [tools]
 [tools.python]
-version = "3.14"
+version = "latest"
 [tools.uv]
 depends = [ "python" ]
 version = "latest"
