@@ -7,7 +7,7 @@
 # ///
 # MISE description="Validate git-config"
 # MISE dir="."
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--fix" help="Remove forbidden configs from local git-config"
 
 # This task runs only inside a git hook, so it prints status lines only and no

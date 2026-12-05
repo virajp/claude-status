@@ -7,7 +7,7 @@
 # ///
 # MISE description="Helper functions for Python mise tasks"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The one library that each Python task imports, so all the tasks print in the
 # same way. It has the names of the shell library helpers, and each print

@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Scan for secrets with gitleaks"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--debug" help="emit debug logs"
 # USAGE flag "--staged" help="scan only the staged changes (for the pre-commit hook)"

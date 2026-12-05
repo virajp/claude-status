@@ -7,7 +7,7 @@
 # ///
 # MISE description="The file list of one code:format or code:lint gate"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The file list of one code:format or code:lint gate. The bash function
 # gate_files of helpers runs it as

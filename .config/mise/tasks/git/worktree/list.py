@@ -7,7 +7,7 @@
 # ///
 # MISE description="List the worktrees and branches of this repo and its declared members: a short table and an HTML page in a terminal, JSON Lines for an agent"
 # MISE hide=false
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import contextlib
 import io

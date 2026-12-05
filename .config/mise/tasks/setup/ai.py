@@ -7,7 +7,7 @@
 # ///
 # MISE description="Install the Claude Code plugins of the repository, and uninstall the project plugins that left its list"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--upgrade" help="also update the marketplaces and the listed plugins"
 
 import json

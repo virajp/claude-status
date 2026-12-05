@@ -7,7 +7,7 @@
 # ///
 # MISE description="Fail when a uv.lock does not agree with its pyproject.toml"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--all" help="lint every file of the repository, not only the uncommitted files"
 # USAGE flag "--debug" help="accepted for the code:lint contract"
 # USAGE flag "--fix" help="accepted for the code:lint contract; run mise run setup:deps:50-python --upgrade to write the lockfile"

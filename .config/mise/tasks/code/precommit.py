@@ -7,7 +7,7 @@
 # ///
 # MISE description="Run pre-commit hooks on the uncommitted files"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14", pre-commit="latest"}
+# MISE tools={uv="latest", python="latest", pre-commit="latest"}
 # USAGE flag "--all" help="run the hooks on every file of the repository, not only the uncommitted files"
 
 import os

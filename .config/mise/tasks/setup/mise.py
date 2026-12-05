@@ -7,7 +7,7 @@
 # ///
 # MISE description="Setup MISE: reshim, doctor, install; --upgrade also upgrades"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--upgrade" help="also upgrade the installed tools"
 

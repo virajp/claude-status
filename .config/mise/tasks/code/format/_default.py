@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Check or format files"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="format every file of this repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"

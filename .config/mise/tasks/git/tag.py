@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Tag HEAD with a signed tag, and push only the tag with --push"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE arg "<name>" help="the name of the tag"
 # USAGE flag "--message <text>" help="the message of the tag; the default is the name"
 # USAGE flag "--push" help="also push the tag to origin"

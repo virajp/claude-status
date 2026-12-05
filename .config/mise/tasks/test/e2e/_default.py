@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Run the end-to-end tests: each test:e2e part"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE arg "[args]" var=#true help="the arguments and flags for each part, unchanged"
 

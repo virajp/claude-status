@@ -7,7 +7,7 @@
 # ///
 # MISE description="Validate the values in .config/bootstrap/ with bootstrap check"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # USAGE flag "--all" help="check when the values folder has a file, not only an uncommitted one"
 # USAGE flag "--debug" help="emit debug logs"

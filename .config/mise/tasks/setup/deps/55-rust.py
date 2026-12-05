@@ -7,7 +7,7 @@
 # ///
 # MISE description="Fetch the Cargo dependencies of each workspace, then report the outdated ones; --upgrade upgrades them"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--upgrade" help="upgrade the dependencies to their latest versions, also a new major version, instead of fetching the versions of Cargo.lock"
 
 import os

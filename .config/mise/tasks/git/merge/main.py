@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Land a branch on main — merge it, or open a pull request"
-# MISE tools={uv="latest", python="3.14", pre-commit="latest"}
+# MISE tools={uv="latest", python="latest", pre-commit="latest"}
 # USAGE arg "[source]" help="the branch to merge into main; the default is develop when develop is a core branch, else the current branch"
 
 # The sync writes this task only when main is in core_branches of

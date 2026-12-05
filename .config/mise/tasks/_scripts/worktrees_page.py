@@ -7,7 +7,7 @@
 # ///
 # MISE description="The HTML detail page of git:worktree:list"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # The HTML page of git:worktree:list. write_worktrees_page gets the rows, the
 # attention entries and the time text, and writes the page.

@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Release claude-status (prod) with its task release:binary"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 # USAGE flag "--dry-run" help="print what the release does, and change nothing"
 
 # The task of [release.claude-status.prod] in .config/bootstrap/repo.toml.

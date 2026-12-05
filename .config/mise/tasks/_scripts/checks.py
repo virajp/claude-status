@@ -7,7 +7,7 @@
 # ///
 # MISE description="Predicates the merge tasks ask before touching a branch"
 # MISE hide=true
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 # Each of these answers one question and returns a bool, so a caller reads as
 # `if checks.has_untracked_files():`. They print NOTHING: the caller writes the

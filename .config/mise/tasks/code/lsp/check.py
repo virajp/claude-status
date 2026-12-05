@@ -6,7 +6,7 @@
 # dependencies = []
 # ///
 # MISE description="Check that each LSP server of the selected tools resolves in the dev env"
-# MISE tools={uv="latest", python="3.14"}
+# MISE tools={uv="latest", python="latest"}
 
 import json
 import os
