@@ -385,6 +385,8 @@ git	.gitignore	{"kind":"item","path":[],"value":"yarn-debug.log*"}
 git	.gitignore	{"kind":"item","path":[],"value":"yarn-error.log*"}
 github	.config/mise/conf.d/github/mise.ci.toml
 github	.config/mise/conf.d/github/mise.dev.toml
+github	.config/mise/tasks/code/lint/07-pinact.py
+github	.config/mise/tasks/setup/deps/70-pinact.py
 github	.github/ISSUE_TEMPLATE/bug_report.yml
 github	.github/ISSUE_TEMPLATE/config.yml
 github	.github/ISSUE_TEMPLATE/feature_request.yml
