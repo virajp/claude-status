@@ -37,6 +37,9 @@
   TypeScript, JavaScript, JSON, YAML, TOML, Markdown, CSS, HTML and Astro files.
 - `code:lint:06-shellcheck`: ShellCheck finds the problems of severity warning
   or higher in the shell scripts.
+- `code:lint:07-pinact`: each GitHub Action of a workflow or an `action.yml`
+  must be pinned to a commit SHA; `mise run setup --upgrade` pins and upgrades
+  them.
 - `code:lint:50-pyrefly`: pyrefly checks the types of the Python files, in a
   repository with a `pyproject.toml`.
 - `code:lint:60-bootstrap`: bootstrap check validates the values in

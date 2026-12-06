@@ -7,3 +7,6 @@ depends = [ "gh" ]
 version = "latest"
 [tools.gh]
 version = "latest"
+[tools.pinact]
+depends = [ "gh", "actionlint" ]
+version = "latest"
