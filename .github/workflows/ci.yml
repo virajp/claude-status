@@ -85,13 +85,13 @@ jobs:
     env:
       MISE_OS: macos
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
       # No `install_args`, for the reason release.yml records at length: scoping
       # the install made rustup resync to a `minimal` profile on some runs and
       # not others, so clippy existed intermittently and the gate failed at
       # random. Install the declared set.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
       # **Belt and braces against a flake this repo has already been bitten by
       # twice.** The mise config declares the `default` profile; this checks

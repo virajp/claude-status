@@ -102,7 +102,7 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
           # The changelog is walked over the commit history, and `checkout` is
@@ -110,7 +110,7 @@ jobs:
           # an error, which is the worst way for this to fail.
           fetch-depth: 0
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
       # `main` is the release branch. A `v*` tag cut from `develop` would build
       # and publish code that was never merged, and the version it claims would
@@ -164,7 +164,7 @@ jobs:
           echo "--- generated notes ---"
           cat notes/RELEASE_NOTES.md
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-notes
           path: notes/RELEASE_NOTES.md
@@ -189,7 +189,7 @@ jobs:
     env:
       MISE_OS: ${{ startsWith(matrix.os, 'macos') && 'macos' || 'linux' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
@@ -205,7 +205,7 @@ jobs:
       # traded away was an extra tool download, and the risk taken on was a
       # release gate that fails at random. Installing the declared set is what
       # reliably applies `profile = "default"`.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
       # **The same belt-and-braces `ci.yml` carries, and this job wanted it
       # more.** Dropping `install_args` above made the `minimal`-profile resync
@@ -252,11 +252,11 @@ jobs:
     env:
       MISE_OS: ${{ startsWith(matrix.os, 'macos') && 'macos' || 'linux' }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
 
       - name: Build ${{ matrix.target }}
         run: mise run build:statusline --target ${{ matrix.target }}
@@ -290,7 +290,7 @@ jobs:
           cp "target/${{ matrix.target }}/release/claude-status" \
              "dist/claude-status-${{ matrix.target }}"
 
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: binary-${{ matrix.target }}
           path: dist/claude-status-${{ matrix.target }}
@@ -301,7 +301,7 @@ jobs:
     needs: [ verify, test, build ]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
@@ -313,11 +313,11 @@ jobs:
       # their minutes and produced an artifact. A tool download failing here is
       # a green build with no release — and that is precisely how 2026-08-22
       # failed, with `mise-action` dying on `pnpm` before any repo command ran.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           install: false
 
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release-notes
           path: notes
@@ -344,7 +344,7 @@ jobs:
       # gives every binary a target-unique filename; with the old
       # `claude-status`-for-everyone naming this would have silently overwritten
       # one target's binary with another's. The two changes go together.
-      - uses: actions/download-artifact@v8
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: binary-*
           path: artifacts
@@ -479,7 +479,7 @@ jobs:
     needs: [ verify, publish ]
     runs-on: ubuntu-24.04
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
@@ -552,7 +552,7 @@ jobs:
       # a token minted here still cannot use them.
       - name: Mint a token for the tap
         id: tap-token
-        uses: actions/create-github-app-token@v3
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         with:
           client-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_KEY }}
@@ -561,7 +561,7 @@ jobs:
           permission-contents: write
 
       - name: Check out the tap
-        uses: actions/checkout@v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: virajp/homebrew-tap
           path: tap
@@ -695,7 +695,7 @@ jobs:
       contents: read
       id-token: write
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: ${{ github.ref }}
 
@@ -709,7 +709,7 @@ jobs:
       # The one download below — `npm install -g npm@latest` — is deliberate and
       # different in kind. It comes from the registry this job exists to talk to,
       # so it cannot fail in a way the publish itself would have survived.
-      - uses: jdx/mise-action@v5
+      - uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
           install: false
 
