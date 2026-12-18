@@ -2,6 +2,12 @@
 # The next sync writes it again, and each change in this file is lost.
 
 [settings]
+activate_aggressive = true
+all_compile = false
+env_shell_expand = true
+gpg_verify = true
+lockfile = false
+minimum_release_age = "10h"
 os = "macos"
 
 [shell_alias]

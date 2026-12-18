@@ -5,109 +5,68 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Fetch the Cargo dependencies of each workspace, then report the outdated ones; --upgrade upgrades them"
+# MISE description="Fetch the Cargo dependencies of each Rust project, then report the outdated ones; --upgrade updates Cargo.lock within the ranges"
 # MISE hide=true
 # MISE tools={uv="latest"}
-# USAGE flag "--upgrade" help="upgrade the dependencies to their latest versions, also a new major version, instead of fetching the versions of Cargo.lock"
+# USAGE flag "--upgrade" help="update Cargo.lock to the newest versions that the ranges of Cargo.toml allow, instead of fetching the versions of Cargo.lock"
 
 import os
-import subprocess
 import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
 import helpers  # noqa: E402
 
-
-def run(*args, cwd):
-  """Run the mise tool args in cwd. A failure stops the task with its code."""
-  result = helpers.tool(*args, cwd=cwd)
-  if result.returncode != 0:
-    sys.exit(result.returncode)
-
-
-# Shipped with the rust tool. Without cargo or without a Cargo.toml, this is
-# not a Rust project, so the task does not apply and prints nothing.
-if not helpers.has_tool("cargo"):
-  sys.exit(0)
+# Shipped with the rust tool. The run folders: the declared projects of the
+# rust tool, else each folder with a Cargo.toml; the members of a workspace
+# share one Cargo.lock, so the task runs one time in the workspace root. With
+# no run folder, the task does not apply and prints nothing.
 root = os.environ["MISE_PROJECT_ROOT"]
 os.chdir(root)
-# A failed git stops the task, with the error of git.
-result = subprocess.run(
-  [
-    "git",
-    "-c",
-    "core.quotePath=off",
-    "ls-files",
-    "--cached",
-    "--others",
-    "--exclude-standard",
-    "--",
-    "Cargo.toml",
-    "*/Cargo.toml",
-  ],
-  check=False,
-  stdout=subprocess.PIPE,
-  text=True,
-  errors="surrogateescape",
-)
-if result.returncode != 0:
-  sys.exit(result.returncode)
-manifests = sorted({line for line in result.stdout.split("\n") if line})
-if not manifests:
+folders, warnings = helpers.project_folders("rust", ("Cargo.toml",), reader="workspace_rust")
+if not folders:
+  sys.exit(0)
+# When the mise config does not declare rust, the task does not apply.
+# gate_tool stops the task with code 1 when rust is declared but cargo is
+# missing.
+if not helpers.gate_tool("cargo", "rust"):
   sys.exit(0)
 
 upgrade = os.environ.get("usage_upgrade") == "true"
 if upgrade:
-  helpers.print_header("Upgrading Rust dependencies ...")
+  helpers.print_header("Upgrading the Rust dependencies ...")
 else:
-  helpers.print_header("Fetching Rust dependencies ...")
+  helpers.print_header("Installing the Rust dependencies ...")
+for warning in warnings:
+  helpers.print_warn(warning)
 
-# The task runs one time in each workspace root: the members of a workspace
-# share one Cargo.lock. A crate that is not in a workspace is its own root.
-workspaces = set()
-for manifest in manifests:
-  result = helpers.tool(
-    "cargo",
-    "locate-project",
-    "--workspace",
-    "--message-format",
-    "plain",
-    "--manifest-path",
-    manifest,
-    stdout=subprocess.PIPE,
-    text=True,
+# The report needs cargo-upgrade of cargo-edit. The sync installs cargo-edit
+# only when it finds a Cargo.toml, so before the next sync it can be missing.
+report = helpers.has_tool("cargo-upgrade")
+if not report:
+  helpers.print_warn(
+    "cargo-upgrade of cargo-edit is not installed, so the task prints no outdated report - run mise run setup:configs, then mise install"
   )
-  if result.returncode != 0:
-    sys.exit(result.returncode)
-  workspaces.add(os.path.relpath(os.path.dirname(result.stdout.strip()), root))
-workspaces = sorted(workspaces)
 
-# The sync installs cargo-edit only when it finds a Cargo.toml. Before the
-# first sync after that, it can be missing.
-has_cargo_edit = helpers.has_tool("cargo-upgrade")
-if upgrade and not has_cargo_edit:
-  helpers.print_error("cargo-edit is not installed - run mise run setup:configs, then mise install")
-  sys.exit(1)
-
-for folder in workspaces:
-  helpers.print_subheader(f"Preparing the workspace in {folder} ...")
+for folder in folders:
+  where = "the root" if folder == "." else folder
+  helpers.print_subheader(f"in {where} ...")
   if upgrade:
-    # --incompatible also moves a requirement to a new major version: the
-    # compiler finds each break. A pinned requirement (=) stays as it is.
-    # update then moves the transitive dependencies in Cargo.lock.
-    run("cargo", "upgrade", "--incompatible", cwd=folder)
-    run("cargo", "update", cwd=folder)
+    # The newest versions that the ranges of Cargo.toml allow; a range never
+    # changes, and a new major version is not taken.
+    code = helpers.run_tool("cargo", "update", cwd=folder)
   else:
     # Cargo.lock decides the versions; a fetch never changes it. Without a
     # Cargo.lock, --locked stops the task: run setup --upgrade one time, then
     # commit Cargo.lock.
-    run("cargo", "fetch", "--locked", cwd=folder)
-
-if not has_cargo_edit:
-  helpers.print_warn("cargo-edit is not installed - run mise run setup:configs, then mise install")
-  sys.exit(0)
-for folder in workspaces:
-  helpers.print_subheader(f"Checking for outdated Rust dependencies in {folder} ...")
-  # A report only: each direct dependency that has a newer version.
-  run("cargo", "upgrade", "--incompatible", "--dry-run", cwd=folder)
+    code = helpers.run_tool("cargo", "fetch", "--locked", cwd=folder)
+  if code != 0:
+    sys.exit(code)
+  if not report:
+    continue
+  helpers.print_subheader(f"Checking for outdated Rust dependencies in {where} ...")
+  # A report only: each direct dependency that has a newer version, also a
+  # new major version. A failed report is a warning, never a stop.
+  result = helpers.tool("cargo", "upgrade", "--incompatible", "--dry-run", cwd=folder)
+  if result.returncode != 0:
+    helpers.print_warn(f"cargo upgrade --incompatible --dry-run exited with code {result.returncode} in {where}.")

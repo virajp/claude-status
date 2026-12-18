@@ -17,6 +17,7 @@ package_manager = "aube"
 [tools.node]
 version = "lts"
 [tools."npm:typescript"]
+depends = [ "node" ]
 version = "latest"
 [tools."npm:typescript-language-server"]
 version = "latest"

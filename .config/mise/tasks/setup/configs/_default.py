@@ -169,18 +169,27 @@ def commit(folder, message, paths=None):
   status = ["status", "--porcelain", "--ignore-submodules=dirty"] + ([] if paths is None else ["--", *paths])
   if not git(folder, *status)[1]:
     return False
-  helpers.print_wait(f"Committing '{message}' ... ")
   for attempt in (1, 2):
+    helpers.print_wait(f"Committing '{message}' ... ")
     if git(folder, *add)[0] != 0:
       helpers.print_error()
       fail("git add failed.")
-    # The output of the hooks stays visible.
-    if subprocess.run(["git", "-C", folder, "commit", "--quiet", "-m", message], check=False).returncode == 0:
+    # The output of the hooks shows only when the commit fails.
+    result = subprocess.run(
+      ["git", "-C", folder, "commit", "--quiet", "-m", message],
+      check=False,
+      stdout=subprocess.PIPE,
+      stderr=subprocess.STDOUT,
+    )
+    if result.returncode == 0:
       helpers.print_success()
       return True
     if attempt == 1:
       helpers.print_warn("The commit failed: a hook can have changed files, so the task commits one more time")
-  helpers.print_error()
+    else:
+      helpers.print_error()
+    sys.stdout.buffer.write(result.stdout)
+    sys.stdout.flush()
   fail("the commit failed two times.", "fix the cause, commit the files, then land the branch by hand")
 
 

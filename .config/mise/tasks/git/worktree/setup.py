@@ -47,5 +47,12 @@ for task in helpers.own_tasks("setup:deps"):
 if helpers.has_own_task("setup:precommit"):
   run("mise", "run", "setup:precommit")
 
+# The last step, as in setup: a vulnerable package or a secret is found right
+# after the install.
+rc = subprocess.run(["mise", "run", "code:sec"], check=False).returncode
+
 helpers.line_sep1()
+if rc != 0:
+  helpers.print_error("Worktree setup failed: code:sec")
+  sys.exit(rc if rc > 0 else 1)
 helpers.print_success("Worktree ready!")

@@ -5,11 +5,11 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Format and lint the uncommitted files (every file with --all), and scan all code"
+# MISE description="Format, type check and lint the uncommitted files (every file with --all), and scan all code"
 # MISE dir="."
 # MISE tools={uv="latest"}
 
-# USAGE flag "--all" help="format and lint every file of this repository, not only the uncommitted files"
+# USAGE flag "--all" help="format, type check and lint every file of this repository, not only the uncommitted files"
 # USAGE flag "--debug" help="emit debug logs"
 
 import os
@@ -26,11 +26,14 @@ def run(*cmd):
 
 def main():
   # Each subtask accepts --debug and passes it on to its own subtasks, and
-  # code:format and code:lint accept --all; code:sec scans all code.
+  # code:format, code:check and code:lint accept --all; code:sec scans all
+  # code.
   flags = ["--debug"] if os.environ.get("usage_debug", "false") == "true" else []
   all_ = ["--all"] if os.environ.get("usage_all", "false") == "true" else []
 
   run("mise", "run", "code:format", *all_, *flags)
+
+  run("mise", "run", "code:check", *all_, *flags)
 
   run("mise", "run", "code:lint", *all_, *flags)
 

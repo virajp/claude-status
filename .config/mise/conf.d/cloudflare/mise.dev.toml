@@ -4,6 +4,6 @@
 [tools]
 [tools."npm:cf"]
 allow_builds = [ "workerd" ]
-depends = [ "node" ]
+depends = [ "node", "npm:typescript" ]
 minimum_release_age = "0h"
 version = "latest"
