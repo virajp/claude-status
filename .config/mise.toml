@@ -4,6 +4,9 @@
 # The only mise file for every environment. The files in .config/mise/conf.d/
 # are each for one environment (`MISE_ENV`).
 
+# Each value except minimum_release_age_excludes is also in [mise.settings] of
+# repo/tools/mise/tools.toml of bootstrap, and the two must agree. With
+# MISE_ENV, the mise.<env>.toml files of conf.d/mise/ win over these values.
 [settings]
 activate_aggressive = true
 all_compile = false

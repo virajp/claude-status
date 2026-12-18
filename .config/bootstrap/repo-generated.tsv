@@ -412,6 +412,7 @@ mise	.config/mise/tasks/_scripts/helpers.py
 mise	.config/mise/tasks/_scripts/placeholder.py
 mise	.config/mise/tasks/_scripts/worktrees_page.py
 mise	.config/mise/tasks/code/_default.py
+mise	.config/mise/tasks/code/check/_default.py
 mise	.config/mise/tasks/code/format/_default.py
 mise	.config/mise/tasks/code/lint/60-bootstrap.py
 mise	.config/mise/tasks/code/lint/_default.py
@@ -427,6 +428,7 @@ mise	.config/mise/tasks/test/e2e/_default.py
 mise	.config/mise/tasks/test/golden/_default.py
 node	.config/mise/conf.d/node/mise.ci.toml
 node	.config/mise/conf.d/node/mise.dev.toml
+node	.config/mise/tasks/code/lint/91-node.py
 node	.config/mise/tasks/setup/deps/40-node.py
 osv-scanner	.config/mise/conf.d/osv-scanner/mise.ci.toml
 osv-scanner	.config/mise/conf.d/osv-scanner/mise.dev.toml
@@ -435,6 +437,7 @@ pre-commit	.config/mise/conf.d/pre-commit/mise.dev.toml
 pre-commit	.config/mise/tasks/code/precommit.py
 pre-commit	.config/mise/tasks/setup/precommit.py
 pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"actionlint","find":{"repo":"local","hooks.id":["actionlint"]}}
+pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"check","find":{"repo":"local","hooks.id":["check"]}}
 pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"conventional-commits","find":{"repo":"https://github.com/qoomon/git-conventional-commits","hooks.id":["conventional-commits"]}}
 pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"format","find":{"repo":"local","hooks.id":["format"]}}
 pre-commit	.config/pre-commit-config.yaml	{"kind":"block","path":["repos"],"id":"git-config","find":{"repo":"local","hooks.id":["git-config"]}}
@@ -446,10 +449,13 @@ pre-commit	.config/pre-commit-config.yaml	{"kind":"key","path":["default_stages"
 pre-commit	.config/pre-commit-config.yaml	{"kind":"key","path":["minimum_pre_commit_version"]}
 python	.config/mise/conf.d/python/mise.ci.toml
 python	.config/mise/conf.d/python/mise.dev.toml
-python	.config/mise/tasks/code/lint/90-uv.py
-python	.config/mise/tasks/setup/deps/50-python.py
+python	.config/mise/tasks/_scripts/workspace_python.py
 rust	.config/mise/conf.d/rust/mise.ci.toml
 rust	.config/mise/conf.d/rust/mise.dev.toml
+rust	.config/mise/tasks/_scripts/workspace_rust.py
+rust	.config/mise/tasks/code/check/70-cargo.py
+rust	.config/mise/tasks/code/lint/75-clippy.py
+rust	.config/mise/tasks/code/lint/92-cargo.py
 rust	.config/mise/tasks/setup/deps/55-rust.py
 vscode	.config/mise/conf.d/vscode/mise.dev.toml
 vscode	.config/mise/tasks/setup/vscode.py

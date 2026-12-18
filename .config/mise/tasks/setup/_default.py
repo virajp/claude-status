@@ -28,6 +28,19 @@ def mise(*args):
     sys.exit(rc)
 
 
+# The steps after the install steps that failed, each with its exit code. Such
+# a step does not stop the next step: setup exits with the largest code at the
+# end.
+failed = {}
+
+
+def mise_step(name, *args):
+  """Run `mise <args>`. A failure is recorded as the step <name>."""
+  rc = subprocess.run(["mise", *args], check=False).returncode
+  if rc != 0:
+    failed[name] = rc if rc > 0 else 1
+
+
 # Without --upgrade every step only installs what the lockfiles and configs
 # already pin. An empty list adds no argument.
 upgrade = ["--upgrade"] if os.environ.get("usage_upgrade") == "true" else []
@@ -58,9 +71,17 @@ mise("run", "setup:precommit", *upgrade)
 if helpers.has_own_task("setup:vscode"):
   mise("run", "setup:vscode")
 
-# Only in the root repository. It updates the plugins, so only on request.
-if upgrade and helpers.has_own_task("setup:ai"):
-  mise("run", "setup:ai", "--upgrade")
+# Only in the root repository. It installs in each run, and it updates the
+# plugins only with --upgrade.
+if helpers.has_own_task("setup:ai"):
+  mise("run", "setup:ai", *upgrade)
+
+# The last own step, in each run: a vulnerable package or a secret is found
+# right after the install. A finding does not stop the members.
+mise_step("code:sec", "run", "code:sec")
 
 helpers.line_sep1()
+if failed:
+  helpers.print_error(f"Setup failed: {', '.join(failed)}")
+  sys.exit(max(failed.values()))
 helpers.print_success("Setup complete!")

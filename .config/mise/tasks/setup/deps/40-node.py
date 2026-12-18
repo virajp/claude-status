@@ -5,7 +5,7 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="Install the Node dependencies, then report the outdated ones, and with audit = \"package-manager\" the vulnerable ones; --upgrade upgrades them"
+# MISE description="Install the Node dependencies in each Node project, then report the outdated ones; --upgrade upgrades them"
 # MISE hide=true
 # MISE tools={uv="latest"}
 # USAGE flag "--upgrade" help="upgrade the dependencies to the latest versions in their package.json ranges instead of installing from the lockfile"
@@ -19,68 +19,71 @@ import helpers  # noqa: E402
 
 root = os.environ["MISE_PROJECT_ROOT"]
 
-# Shipped with the node tool. Without a package.json, this is not a Node
-# project, so the task does not apply and prints nothing.
-if not os.path.isfile(f"{root}/package.json"):
-  sys.exit(0)
-
-# The selection is the folder that the sync generates for the tool. `mise x --
-# which` is not the test, because it also finds a tool of the user-level config.
+# Shipped with the node tool. The selection is the folder that the sync
+# generates for the tool. `mise x -- which` is not the test, because it also
+# finds a tool of the user-level config.
 conf_d = f"{root}/.config/mise/conf.d"
-has_pnpm = os.path.isdir(f"{conf_d}/pnpm")
-has_aube = os.path.isdir(f"{conf_d}/aube")
+selected = [name for name in ("pnpm", "aube") if os.path.isdir(f"{conf_d}/{name}")]
+package_manager = selected[0] if len(selected) == 1 else None
+
+# The run folders: the declared projects of [tools.node], else each folder
+# with a package.json. The reader of the package manager replaces each member
+# of a workspace with its workspace root. No folder: this is not a Node
+# project, so the task does not apply and prints nothing, also no warning.
+reader = f"workspace_{package_manager}" if package_manager else None
+folders, warnings = helpers.project_folders("node", ("package.json",), reader)
+if not folders:
+  sys.exit(0)
 
 upgrade = os.environ.get("usage_upgrade") == "true"
-if upgrade:
-  helpers.print_header("Upgrading Node dependencies ...")
-else:
-  helpers.print_header("Installing Node dependencies ...")
+header = "Upgrading the Node dependencies ..." if upgrade else "Installing the Node dependencies ..."
 
-if has_pnpm and has_aube:
-  helpers.print_error("this repository selects both pnpm and aube.")
-  helpers.print_warn(
-    "- remove [tools.pnpm] or [tools.aube] from .config/bootstrap/tools.toml, then run mise run setup:configs"
-  )
-  sys.exit(1)
-elif has_pnpm:
-  package_manager = "pnpm"
-elif has_aube:
-  package_manager = "aube"
-else:
-  helpers.print_error("this repository has a package.json, and it selects no package manager.")
-  helpers.print_warn(
-    "- add [tools.pnpm] or [tools.aube] to .config/bootstrap/tools.toml, then run mise run setup:configs"
-  )
+if not package_manager:
+  helpers.print_header(header)
+  for warning in warnings:
+    helpers.print_warn(warning)
+  if selected:
+    helpers.print_error("this repository selects both pnpm and aube.")
+    helpers.print_warn(
+      "- remove [tools.pnpm] or [tools.aube] from .config/bootstrap/tools.toml, then run mise run setup:configs"
+    )
+  else:
+    helpers.print_error("this repository has a package.json, and it selects no package manager.")
+    helpers.print_warn(
+      "- add [tools.pnpm] or [tools.aube] to .config/bootstrap/tools.toml, then run mise run setup:configs"
+    )
   sys.exit(1)
 
-# mise installs the package manager itself, so the task never runs a self-update.
-# An upgrade stays inside the ranges of each package.json, and `--no-save` keeps
-# the ranges as they are: only the lockfile changes. To keep a package at its
-# locked version, list it in `update.ignoreDeps` of the workspace file.
-if upgrade:
-  result = helpers.tool(package_manager, "update", "--dir", root, "--recursive", "--no-save")
-else:
-  # The lockfile decides the versions; an install never changes it.
-  result = helpers.tool(package_manager, "install", "--dir", root, "--frozen-lockfile")
-if result.returncode != 0:
-  sys.exit(result.returncode)
-
-helpers.print_subheader("Checking for outdated Node dependencies ...")
-# A report only: `outdated` exits 1 when a dependency is outdated.
-helpers.tool(package_manager, "outdated", "--dir", root, "--recursive", "--long")
-
-# The audit of the dependencies: `audit` of [tools.node]. With "osv-scanner"
-# (the default), code:sec:30-osv-scanner scans the lockfile, and this task does
-# no audit. With "package-manager", the package manager audits here too.
-audit = helpers.tool_value("node", "audit", "osv-scanner")
-if audit == "osv-scanner":
+# When the mise config does not declare the package manager, the task does not
+# apply. A declared package manager that mise cannot find stops the task with
+# code 1.
+if not helpers.gate_tool(package_manager, package_manager):
   sys.exit(0)
-if audit != "package-manager":
-  helpers.print_error(f"[tools.node] audit is {audit!r}, but it must be osv-scanner or package-manager.")
-  sys.exit(2)
 
-helpers.print_subheader("Auditing Node dependencies for known vulnerabilities ...")
-# Exits 1 for a vulnerability at or above `audit.level` of the workspace file,
-# and that stops the setup.
-result = helpers.tool(package_manager, "audit", "--dir", root)
-sys.exit(result.returncode)
+helpers.print_header(header)
+for warning in warnings:
+  helpers.print_warn(warning)
+for folder in folders:
+  where = "the root" if folder == "." else folder
+  cwd = os.path.join(root, folder)
+  helpers.print_subheader(f"in {where} ...")
+  # mise installs the package manager itself, so the task never runs a
+  # self-update. An upgrade stays inside the ranges of each package.json, and
+  # `--no-save` keeps the ranges as they are: only the lockfile changes. To keep
+  # a package at its locked version, list it in `update.ignoreDeps` of the
+  # workspace file. An install takes the versions of the lockfile and never
+  # changes it.
+  if upgrade:
+    code = helpers.run_tool(package_manager, "update", "--recursive", "--no-save", cwd=cwd)
+  else:
+    code = helpers.run_tool(package_manager, "install", "--frozen-lockfile", cwd=cwd)
+  if code != 0:
+    sys.exit(code)
+
+  # A report only: `outdated` exits 1 when a dependency is outdated, so a code
+  # other than 0 is a warning, and the task goes on.
+  helpers.print_subheader(f"Checking for outdated Node dependencies in {where} ...")
+  report = [package_manager, "outdated", "--recursive", "--long"]
+  result = helpers.tool(*report, cwd=cwd)
+  if result.returncode != 0:
+    helpers.print_warn(f"{' '.join(report)} exited with code {result.returncode} in {where}.")

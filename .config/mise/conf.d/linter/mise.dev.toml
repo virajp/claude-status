@@ -4,9 +4,9 @@
 [tools]
 [tools."npm:@virajp.dev/linter"]
 allow_low_downloads = true
-depends = [ "node" ]
+depends = [ "node", "npm:typescript" ]
 minimum_release_age = "0h"
 version = "latest"
 [tools.shellcheck]
-depends = [ "node", "npm:@virajp.dev/linter" ]
+depends = [ "node", "npm:typescript", "npm:@virajp.dev/linter" ]
 version = "latest"

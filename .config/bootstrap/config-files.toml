@@ -14,9 +14,22 @@ excludes = [
   "site/static/claude-status.defaults.json",
   "site/static/install.md",
 ]
-# The global file lists of the code:format and code:lint gates, from the key
-# code_files of the mise tool: its [defaults], [contributes.mise] of the other
-# tools and [tools.mise] of .config/bootstrap/tools.toml. gate_files of
-# .config/mise/tasks/_scripts/helpers.py reads them. An empty includes means
-# every file.
+# The file lists of the code:format, code:lint and code:check gates, from the
+# key code_files of the mise tool: its [defaults], [contributes.mise] of the
+# other tools and [tools.mise] of .config/bootstrap/tools.toml. gate_files of
+# .config/mise/tasks/_scripts/helpers.py reads them. The two lists at the top
+# are for each gate, and the tables [format], [lint] and [check] are for the
+# gates of one group. An empty includes means every file.
+includes = []
+
+[format]
+excludes = []
+includes = []
+
+[lint]
+excludes = []
+includes = []
+
+[check]
+excludes = []
 includes = []

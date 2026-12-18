@@ -5,19 +5,22 @@
 # requires-python = ">=3.11"
 # dependencies = []
 # ///
-# MISE description="The file list of one code:format or code:lint gate"
+# MISE description="The file list of one code:format, code:lint or code:check gate"
 # MISE hide=true
 # MISE tools={uv="latest"}
 
-# The file list of one code:format or code:lint gate. The bash function
+# The file list of one code:format, code:lint or code:check gate. The function
 # gate_files of helpers runs it as
 #
 #   gate_files.py <gate file> [--all] [--debug] [--fix] [<file>...]
 #
 # The base set: the given files, or with --all every file of this repository,
-# or else the uncommitted files (staged, changed and new). Then three filters,
-# in this order: the repository filter, the global filter of
-# .config/bootstrap/config-files.toml, and the #FILES header of the gate file.
+# or else the uncommitted files (staged, changed and new). Then four filters,
+# in this order: the repository filter, the global lists of
+# .config/bootstrap/config-files.toml, the lists of the group of the gate in the
+# same file, and the #FILES header of the gate file. The group is the name of
+# the folder of the gate file, code/<group>/: its lists are the table [format],
+# [lint] or [check]. A gate in another folder has no group lists.
 # The header line starts with "#FILES " or "# FILES " (ruff format adds the
 # space).
 # It writes the sorted list to a new temporary file, one path for each line,
@@ -40,6 +43,7 @@ import tempfile
 import tomllib
 
 CONFIG_FILES = ".config/bootstrap/config-files.toml"
+GROUPS = ("format", "lint", "check")
 HEADER_KEYS = ("include", "exclude", "shebang")
 HEADER_PREFIXES = ("#FILES ", "# FILES ")
 KNOWN_SHELLS = ("sh", "bash", "dash", "ksh", "mksh", "zsh", "fish", "csh", "tcsh")
@@ -191,23 +195,41 @@ def read_header(gate):
   return header
 
 
-def read_config(root):
-  """The global includes and excludes; a missing file gives two empty lists."""
+def group_of(gate):
+  """The group of the gate file, from its folder code/<group>/, or None."""
+  folder = os.path.dirname(os.path.abspath(gate))
+  group = os.path.basename(folder)
+  if group in GROUPS and os.path.basename(os.path.dirname(folder)) == "code":
+    return group
+  return None
+
+
+def read_lists(table, prefix):
+  """The includes and excludes of a table; a missing key gives an empty list."""
+  lists = []
+  for key in ("includes", "excludes"):
+    value = table.get(key, [])
+    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
+      fail(f"{CONFIG_FILES}: {prefix}{key} is not a list of strings")
+    lists.append(value)
+  return lists[0], lists[1]
+
+
+def read_config(root, group):
+  """The global lists and the lists of the group, each as (includes,
+  excludes). A missing file or a missing table gives empty lists."""
   path = os.path.join(root, CONFIG_FILES)
   try:
     with open(path, "rb") as f:
       data = tomllib.load(f)
   except FileNotFoundError:
-    return [], []
+    return ([], []), ([], [])
   except (OSError, tomllib.TOMLDecodeError) as err:
     fail(f"cannot read {CONFIG_FILES}: {err}")
-  lists = []
-  for key in ("includes", "excludes"):
-    value = data.get(key, [])
-    if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-      fail(f"{CONFIG_FILES}: {key} is not a list of strings")
-    lists.append(value)
-  return lists[0], lists[1]
+  table = data.get(group, {}) if group else {}
+  if not isinstance(table, dict):
+    fail(f"{CONFIG_FILES}: {group} is not a table")
+  return read_lists(data, ""), read_lists(table, f"{group}.")
 
 
 # The base set and the repository filter.
@@ -256,7 +278,7 @@ def main():
   parser.add_argument("--debug", action="store_true")
   parser.add_argument("--fix", action="store_true")  # accepted and ignored
   parser.add_argument("files", nargs="*")
-  args = parser.parse_args()
+  args = parser.parse_intermixed_args()
 
   if args.all and args.files:
     print("gate_files: use --all or files, not both", file=sys.stderr)
@@ -269,9 +291,11 @@ def main():
   gate_include = compile_list(header.get("include", []), args.gate)
   gate_exclude = compile_list(header.get("exclude", []), args.gate)
   shebang = header.get("shebang")
-  includes, excludes = read_config(root)
+  (includes, excludes), (group_includes, group_excludes) = read_config(root, group_of(args.gate))
   global_include = compile_list(includes, CONFIG_FILES)
   global_exclude = compile_list(excludes, CONFIG_FILES)
+  group_include = compile_list(group_includes, CONFIG_FILES)
+  group_exclude = compile_list(group_excludes, CONFIG_FILES)
 
   def drop(path, layer, kind, pattern=None):
     if args.debug:
@@ -339,6 +363,15 @@ def main():
     pattern = first_match(global_exclude, path)
     if pattern is not None:
       drop(path, "global", "exclude", pattern)
+      continue
+
+    # The filter of the group.
+    if group_include and first_match(group_include, path) is None:
+      drop(path, "group", "include")
+      continue
+    pattern = first_match(group_exclude, path)
+    if pattern is not None:
+      drop(path, "group", "exclude", pattern)
       continue
 
     # The gate filter. No include list selects every file. With a shebang

@@ -16,8 +16,10 @@
 
 import os
 import re
+import shutil
 import subprocess
 import sys
+import tempfile
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/_scripts")
@@ -60,14 +62,30 @@ if os.environ.get("usage_all") == "true":
 # that mise runs for the name: <path> when it exists, else <path>.py. The
 # flag line is "#USAGE" or "# USAGE". The first gate that fails stops the
 # task with its code.
-for task in helpers.own_tasks("code:lint"):
-  gate_all = []
-  part = f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/{task.replace(':', '/')}"
-  if not os.path.isfile(part):
-    part = f"{part}.py"
-  if all_flag and declares_all(part):
-    gate_all = all_flag
-  rc = subprocess.run(["mise", "run", task, *gate_all, *fix, *debug, *files], check=False).returncode
-  if rc != 0:
-    sys.exit(rc)
-helpers.print_success("Linting done")
+#
+# print_header of helpers creates the file BOOTSTRAP_GATE_RAN, and a gate
+# prints its header only when it has work. So without that file after the last
+# gate, no gate examined a file: the task prints a warning and exits 0.
+marker_dir = tempfile.mkdtemp(prefix="gate-ran-")
+try:
+  marker = os.path.join(marker_dir, "ran")
+  env = {**os.environ, "BOOTSTRAP_GATE_RAN": marker}
+  for task in helpers.own_tasks("code:lint"):
+    gate_all = []
+    part = f"{os.environ['MISE_PROJECT_ROOT']}/.config/mise/tasks/{task.replace(':', '/')}"
+    if not os.path.isfile(part):
+      part = f"{part}.py"
+    if all_flag and declares_all(part):
+      gate_all = all_flag
+    rc = subprocess.run(["mise", "run", task, *gate_all, *fix, *debug, *files], check=False, env=env).returncode
+    if rc != 0:
+      sys.exit(rc)
+  ran = os.path.exists(marker)
+finally:
+  shutil.rmtree(marker_dir, ignore_errors=True)
+
+if ran:
+  helpers.print_success("Linting done")
+else:
+  hint = "" if all_flag or files else " Use --all to examine every file."
+  helpers.print_warn(f"code:lint: no gate had a file to examine.{hint}")
